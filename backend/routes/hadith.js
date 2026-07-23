@@ -10,11 +10,14 @@ router.get("/", async (req, res) => {
       orderBy: {
         createdAt: "desc",
       },
+
       include: {
         topic: true,
+
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -37,7 +40,9 @@ router.get("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     const hadith = await prisma.hadith.findUnique({
-      where: { id },
+      where: {
+        id,
+      },
 
       include: {
         topic: true,
@@ -45,6 +50,7 @@ router.get("/:id", async (req, res) => {
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -75,7 +81,7 @@ router.post("/", async (req, res) => {
       hadithNumber,
       content,
       topicId,
-      calendarYearIds = [],
+      calendarUsages = [],
     } = req.body;
 
     if (
@@ -88,7 +94,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    // Check duplicate
+    // Check duplicate Hadith
     const existingHadith =
       await prisma.hadith.findUnique({
         where: {
@@ -106,6 +112,7 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // Create Hadith with Year + Month usage
     const hadith = await prisma.hadith.create({
       data: {
         collection: collection.trim(),
@@ -120,10 +127,18 @@ router.post("/", async (req, res) => {
           : null,
 
         usages: {
-          create: calendarYearIds.map(
-            (calendarYearId) => ({
-              calendarYearId:
-                Number(calendarYearId),
+          create: calendarUsages.map(
+            (usage) => ({
+              calendarYearId: Number(
+                usage.calendarYearId
+              ),
+
+              calendarMonthId:
+                usage.calendarMonthId
+                  ? Number(
+                      usage.calendarMonthId
+                    )
+                  : null,
             })
           ),
         },
@@ -135,6 +150,7 @@ router.post("/", async (req, res) => {
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -161,7 +177,7 @@ router.put("/:id", async (req, res) => {
       hadithNumber,
       content,
       topicId,
-      calendarYearIds = [],
+      calendarUsages = [],
     } = req.body;
 
     if (
@@ -176,14 +192,14 @@ router.put("/:id", async (req, res) => {
 
     const hadith = await prisma.$transaction(
       async (tx) => {
-        // Delete previous usage history
+        // Delete previous Year + Month usage history
         await tx.hadithUsage.deleteMany({
           where: {
             hadithId: id,
           },
         });
 
-        // Update Hadith
+        // Update Hadith and create new usage history
         return tx.hadith.update({
           where: {
             id,
@@ -202,10 +218,18 @@ router.put("/:id", async (req, res) => {
               : null,
 
             usages: {
-              create: calendarYearIds.map(
-                (calendarYearId) => ({
-                  calendarYearId:
-                    Number(calendarYearId),
+              create: calendarUsages.map(
+                (usage) => ({
+                  calendarYearId: Number(
+                    usage.calendarYearId
+                  ),
+
+                  calendarMonthId:
+                    usage.calendarMonthId
+                      ? Number(
+                          usage.calendarMonthId
+                        )
+                      : null,
                 })
               ),
             },
@@ -217,6 +241,7 @@ router.put("/:id", async (req, res) => {
             usages: {
               include: {
                 calendarYear: true,
+                calendarMonth: true,
               },
             },
           },

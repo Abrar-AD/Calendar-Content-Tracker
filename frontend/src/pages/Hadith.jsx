@@ -15,13 +15,13 @@ const HADITH_API = "http://localhost:5000/api/hadith";
 const TOPICS_API = "http://localhost:5000/api/topics";
 const YEARS_API = "http://localhost:5000/api/calendar-years";
 
-const emptyForm = {
+const getEmptyForm = () => ({
   collection: "",
   hadithNumber: "",
   content: "",
   topicId: "",
-  calendarYearIds: [],
-};
+  calendarUsages: [],
+});
 
 function Hadith() {
   const [hadiths, setHadiths] = useState([]);
@@ -32,7 +32,7 @@ function Hadith() {
   const [showModal, setShowModal] = useState(false);
   const [editingHadith, setEditingHadith] = useState(null);
 
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(getEmptyForm());
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -74,18 +74,27 @@ function Hadith() {
       hadith.content.toLowerCase().includes(search) ||
       (hadith.topic?.name || "")
         .toLowerCase()
-        .includes(search)
+        .includes(search) ||
+      hadith.usages?.some(
+        (usage) =>
+          String(usage.calendarYear?.year || "").includes(
+            search
+          ) ||
+          (usage.calendarMonth?.name || "")
+            .toLowerCase()
+            .includes(search)
+      )
     );
   });
 
-  // Add Modal
+  // Open Add Modal
   const openAddModal = () => {
     setEditingHadith(null);
-    setForm(emptyForm);
+    setForm(getEmptyForm());
     setShowModal(true);
   };
 
-  // Edit Modal
+  // Open Edit Modal
   const openEditModal = (hadith) => {
     setEditingHadith(hadith);
 
@@ -94,36 +103,139 @@ function Hadith() {
       hadithNumber: hadith.hadithNumber,
       content: hadith.content,
       topicId: hadith.topicId || "",
-      calendarYearIds: hadith.usages.map(
-        (usage) => usage.calendarYear.id
-      ),
+
+      calendarUsages: hadith.usages.map((usage) => ({
+        calendarYearId: usage.calendarYearId,
+        calendarMonthId: usage.calendarMonthId,
+      })),
     });
 
     setShowModal(true);
   };
 
-  // Input Change
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  // Close Modal
+  const closeModal = () => {
+    if (saving) return;
+
+    setShowModal(false);
+    setEditingHadith(null);
+    setForm(getEmptyForm());
   };
 
-  // Calendar Year Checkbox
-  const handleYearChange = (yearId) => {
+  // Input Change
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((currentForm) => ({
+      ...currentForm,
+      [name]: value,
+    }));
+  };
+
+  // Check whether Month is selected
+  const isMonthSelected = (yearId, monthId) => {
+    return form.calendarUsages.some(
+      (usage) =>
+        Number(usage.calendarYearId) === Number(yearId) &&
+        Number(usage.calendarMonthId) === Number(monthId)
+    );
+  };
+
+  // Select / Unselect Month
+  const handleMonthChange = (yearId, monthId) => {
     setForm((currentForm) => {
       const alreadySelected =
-        currentForm.calendarYearIds.includes(yearId);
+        currentForm.calendarUsages.some(
+          (usage) =>
+            Number(usage.calendarYearId) ===
+              Number(yearId) &&
+            Number(usage.calendarMonthId) ===
+              Number(monthId)
+        );
+
+      if (alreadySelected) {
+        return {
+          ...currentForm,
+
+          calendarUsages:
+            currentForm.calendarUsages.filter(
+              (usage) =>
+                !(
+                  Number(usage.calendarYearId) ===
+                    Number(yearId) &&
+                  Number(usage.calendarMonthId) ===
+                    Number(monthId)
+                )
+            ),
+        };
+      }
 
       return {
         ...currentForm,
 
-        calendarYearIds: alreadySelected
-          ? currentForm.calendarYearIds.filter(
-              (id) => id !== yearId
-            )
-          : [...currentForm.calendarYearIds, yearId],
+        calendarUsages: [
+          ...currentForm.calendarUsages,
+          {
+            calendarYearId: Number(yearId),
+            calendarMonthId: Number(monthId),
+          },
+        ],
+      };
+    });
+  };
+
+  // Select / Clear all months
+  const handleSelectAllMonths = (year) => {
+    const months = year.months || [];
+
+    if (months.length === 0) return;
+
+    setForm((currentForm) => {
+      const allSelected = months.every((month) =>
+        currentForm.calendarUsages.some(
+          (usage) =>
+            Number(usage.calendarYearId) ===
+              Number(year.id) &&
+            Number(usage.calendarMonthId) ===
+              Number(month.id)
+        )
+      );
+
+      // Clear all months of this year
+      if (allSelected) {
+        return {
+          ...currentForm,
+
+          calendarUsages:
+            currentForm.calendarUsages.filter(
+              (usage) =>
+                Number(usage.calendarYearId) !==
+                Number(year.id)
+            ),
+        };
+      }
+
+      // Remove existing selections of this year
+      const usagesWithoutThisYear =
+        currentForm.calendarUsages.filter(
+          (usage) =>
+            Number(usage.calendarYearId) !==
+            Number(year.id)
+        );
+
+      // Add all 12 months
+      const allMonthUsages = months.map((month) => ({
+        calendarYearId: Number(year.id),
+        calendarMonthId: Number(month.id),
+      }));
+
+      return {
+        ...currentForm,
+
+        calendarUsages: [
+          ...usagesWithoutThisYear,
+          ...allMonthUsages,
+        ],
       };
     });
   };
@@ -145,16 +257,25 @@ function Hadith() {
       setSaving(true);
 
       const data = {
-        collection: form.collection,
-        hadithNumber: form.hadithNumber,
-        content: form.content,
+        collection: form.collection.trim(),
+        hadithNumber: form.hadithNumber.trim(),
+        content: form.content.trim(),
 
         topicId: form.topicId
           ? Number(form.topicId)
           : null,
 
-        calendarYearIds:
-          form.calendarYearIds.map(Number),
+        calendarUsages: form.calendarUsages.map(
+          (usage) => ({
+            calendarYearId: Number(
+              usage.calendarYearId
+            ),
+
+            calendarMonthId: usage.calendarMonthId
+              ? Number(usage.calendarMonthId)
+              : null,
+          })
+        ),
       };
 
       if (editingHadith) {
@@ -168,7 +289,7 @@ function Hadith() {
 
       setShowModal(false);
       setEditingHadith(null);
-      setForm(emptyForm);
+      setForm(getEmptyForm());
 
       await fetchData();
     } catch (error) {
@@ -201,24 +322,22 @@ function Hadith() {
       );
     } catch (error) {
       console.error("Failed to delete Hadith:", error);
-
       alert("Failed to delete Hadith.");
     }
   };
 
   return (
     <div className="space-y-8">
-
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
             Hadith
           </h1>
 
           <p className="mt-2 text-gray-500">
-            Manage Hadith and track their calendar usage.
+            Manage Hadith and track their monthly calendar
+            usage.
           </p>
         </div>
 
@@ -229,14 +348,11 @@ function Hadith() {
           <Plus size={18} />
           Add Hadith
         </button>
-
       </div>
 
       {/* Search */}
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-
         <div className="relative max-w-xl">
-
           <Search
             size={19}
             className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
@@ -244,23 +360,19 @@ function Hadith() {
 
           <input
             type="text"
-            placeholder="Search by collection, reference, topic or content..."
+            placeholder="Search by collection, reference, topic, year or month..."
             value={searchTerm}
             onChange={(e) =>
               setSearchTerm(e.target.value)
             }
             className="w-full rounded-lg border border-gray-300 py-3 pl-11 pr-4 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
           />
-
         </div>
-
       </div>
 
       {/* Loading */}
       {loading && (
-
         <div className="flex items-center justify-center py-20">
-
           <Loader2
             size={32}
             className="animate-spin text-green-700"
@@ -269,24 +381,16 @@ function Hadith() {
           <span className="ml-3 text-gray-500">
             Loading Hadith...
           </span>
-
         </div>
-
       )}
 
       {/* Table */}
       {!loading && (
-
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-
           <div className="overflow-x-auto">
-
             <table className="w-full text-left">
-
               <thead className="border-b border-gray-200 bg-gray-50">
-
                 <tr>
-
                   <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
                     Reference
                   </th>
@@ -306,31 +410,23 @@ function Hadith() {
                   <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
                     Actions
                   </th>
-
                 </tr>
-
               </thead>
 
               <tbody className="divide-y divide-gray-100">
-
                 {filteredHadiths.map((hadith) => (
-
                   <tr
                     key={hadith.id}
                     className="hover:bg-gray-50"
                   >
-
                     {/* Reference */}
                     <td className="px-6 py-5">
-
                       <div className="flex items-center gap-3">
-
                         <div className="rounded-lg bg-green-50 p-2 text-green-700">
                           <Library size={18} />
                         </div>
 
                         <div>
-
                           <p className="font-semibold text-gray-900">
                             {hadith.collection}
                           </p>
@@ -338,74 +434,52 @@ function Hadith() {
                           <p className="mt-1 text-xs text-gray-500">
                             Hadith {hadith.hadithNumber}
                           </p>
-
                         </div>
-
                       </div>
-
                     </td>
 
                     {/* Content */}
                     <td className="max-w-md px-6 py-5">
-
                       <p className="text-sm leading-6 text-gray-600">
                         {hadith.content}
                       </p>
-
                     </td>
 
                     {/* Topic */}
                     <td className="px-6 py-5">
-
                       <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
                         {hadith.topic?.name ||
                           "Uncategorized"}
                       </span>
-
                     </td>
 
-                    {/* Calendar Years */}
+                    {/* Year + Month */}
                     <td className="px-6 py-5">
-
                       <div className="flex flex-wrap gap-2">
-
                         {hadith.usages.length > 0 ? (
-
                           hadith.usages.map((usage) => (
-
                             <span
                               key={usage.id}
                               className="flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
                             >
-
                               <CalendarDays size={12} />
 
-                              {
-                                usage.calendarYear
-                                  .year
-                              }
-
+                              {usage.calendarMonth
+                                ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+                                : usage.calendarYear.year}
                             </span>
-
                           ))
-
                         ) : (
-
                           <span className="text-sm text-gray-400">
                             Not used
                           </span>
-
                         )}
-
                       </div>
-
                     </td>
 
                     {/* Actions */}
                     <td className="px-6 py-5">
-
                       <div className="flex gap-1">
-
                         <button
                           onClick={() =>
                             openEditModal(hadith)
@@ -423,26 +497,17 @@ function Hadith() {
                         >
                           <Trash2 size={17} />
                         </button>
-
                       </div>
-
                     </td>
-
                   </tr>
-
                 ))}
-
               </tbody>
-
             </table>
-
           </div>
 
           {/* Empty */}
           {filteredHadiths.length === 0 && (
-
             <div className="p-12 text-center">
-
               <Library
                 size={40}
                 className="mx-auto text-gray-300"
@@ -455,26 +520,17 @@ function Hadith() {
               <p className="mt-2 text-sm text-gray-500">
                 Add your first Hadith.
               </p>
-
             </div>
-
           )}
-
         </div>
-
       )}
 
       {/* Add / Edit Modal */}
       {showModal && (
-
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-
-          <div className="my-8 w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
-
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4">
+          <div className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-
               <div>
-
                 <h2 className="text-xl font-bold text-gray-900">
                   {editingHadith
                     ? "Edit Hadith"
@@ -482,32 +538,26 @@ function Hadith() {
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-500">
-                  Enter Hadith information and usage history.
+                  Enter Hadith information and select the
+                  months in which it was used.
                 </p>
-
               </div>
 
               <button
-                onClick={() =>
-                  setShowModal(false)
-                }
+                onClick={closeModal}
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
               >
                 <X size={20} />
               </button>
-
             </div>
 
             <form
               onSubmit={handleSubmit}
               className="mt-6 space-y-5"
             >
-
               {/* Collection + Number */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
                 <div>
-
                   <label className="text-sm font-medium text-gray-700">
                     Hadith Collection *
                   </label>
@@ -519,11 +569,9 @@ function Hadith() {
                     placeholder="Example: Sahih al-Bukhari"
                     className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600"
                   />
-
                 </div>
 
                 <div>
-
                   <label className="text-sm font-medium text-gray-700">
                     Hadith Number *
                   </label>
@@ -535,14 +583,11 @@ function Hadith() {
                     placeholder="Example: 5671"
                     className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600"
                   />
-
                 </div>
-
               </div>
 
               {/* Content */}
               <div>
-
                 <label className="text-sm font-medium text-gray-700">
                   Gujarati Content *
                 </label>
@@ -555,12 +600,10 @@ function Hadith() {
                   placeholder="અહીં ગુજરાતી હદીસ લખો..."
                   className="mt-2 w-full resize-none rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600"
                 />
-
               </div>
 
               {/* Topic */}
               <div>
-
                 <label className="text-sm font-medium text-gray-700">
                   Topic
                 </label>
@@ -571,90 +614,153 @@ function Hadith() {
                   onChange={handleChange}
                   className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-green-600"
                 >
-
                   <option value="">
                     Select Topic
                   </option>
 
                   {topics.map((topic) => (
-
                     <option
                       key={topic.id}
                       value={topic.id}
                     >
                       {topic.name}
                     </option>
-
                   ))}
-
                 </select>
-
               </div>
 
-              {/* Calendar Years */}
+              {/* Year + Month Selection */}
               <div>
-
                 <label className="text-sm font-medium text-gray-700">
-                  Used in Calendar Years
+                  Calendar Usage
                 </label>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  Select all years in which this Hadith was used.
+                  Select the year and month in which this
+                  Hadith appeared in the calendar.
                 </p>
 
                 {years.length > 0 ? (
+                  <div className="mt-4 max-h-96 space-y-4 overflow-y-auto rounded-xl border border-gray-200 p-4">
+                    {years.map((year) => {
+                      const months = year.months || [];
 
-                  <div className="mt-3 grid max-h-48 grid-cols-2 gap-3 overflow-y-auto rounded-lg border border-gray-200 p-4 sm:grid-cols-3">
+                      const selectedCount =
+                        months.filter((month) =>
+                          isMonthSelected(
+                            year.id,
+                            month.id
+                          )
+                        ).length;
 
-                    {years.map((year) => (
+                      const allSelected =
+                        months.length > 0 &&
+                        selectedCount ===
+                          months.length;
 
-                      <label
-                        key={year.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg p-2 hover:bg-gray-50"
-                      >
+                      return (
+                        <div
+                          key={year.id}
+                          className="rounded-xl border border-gray-200 p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <CalendarDays
+                                  size={18}
+                                  className="text-green-700"
+                                />
 
-                        <input
-                          type="checkbox"
-                          checked={form.calendarYearIds.includes(
-                            year.id
+                                <h3 className="font-semibold text-gray-900">
+                                  {year.year}
+                                </h3>
+                              </div>
+
+                              <p className="mt-1 text-xs text-gray-500">
+                                {selectedCount} of{" "}
+                                {months.length} months
+                                selected
+                              </p>
+                            </div>
+
+                            {months.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleSelectAllMonths(
+                                    year
+                                  )
+                                }
+                                className="text-xs font-medium text-green-700 hover:text-green-800"
+                              >
+                                {allSelected
+                                  ? "Clear All"
+                                  : "Select All"}
+                              </button>
+                            )}
+                          </div>
+
+                          {months.length > 0 ? (
+                            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                              {months.map(
+                                (month) => (
+                                  <label
+                                    key={
+                                      month.id
+                                    }
+                                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm transition ${
+                                      isMonthSelected(
+                                        year.id,
+                                        month.id
+                                      )
+                                        ? "border-green-300 bg-green-50 text-green-800"
+                                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isMonthSelected(
+                                        year.id,
+                                        month.id
+                                      )}
+                                      onChange={() =>
+                                        handleMonthChange(
+                                          year.id,
+                                          month.id
+                                        )
+                                      }
+                                      className="h-4 w-4 accent-green-700"
+                                    />
+
+                                    {month.name}
+                                  </label>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <p className="mt-3 text-sm text-orange-600">
+                              No months found for this
+                              calendar year.
+                            </p>
                           )}
-                          onChange={() =>
-                            handleYearChange(
-                              year.id
-                            )
-                          }
-                          className="h-4 w-4 accent-green-700"
-                        />
-
-                        <span className="text-sm text-gray-700">
-                          {year.year}
-                        </span>
-
-                      </label>
-
-                    ))}
-
+                        </div>
+                      );
+                    })}
                   </div>
-
                 ) : (
-
                   <p className="mt-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-700">
-                    No calendar years available.
+                    No calendar years available. Add a
+                    calendar year first.
                   </p>
-
                 )}
-
               </div>
 
               {/* Buttons */}
               <div className="flex justify-end gap-3">
-
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() =>
-                    setShowModal(false)
-                  }
+                  onClick={closeModal}
                   className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
@@ -665,7 +771,6 @@ function Hadith() {
                   disabled={saving}
                   className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
                 >
-
                   {saving && (
                     <Loader2
                       size={16}
@@ -678,19 +783,12 @@ function Hadith() {
                     : editingHadith
                       ? "Save Changes"
                       : "Add Hadith"}
-
                 </button>
-
               </div>
-
             </form>
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }

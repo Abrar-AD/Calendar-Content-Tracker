@@ -10,7 +10,14 @@ router.get("/", async (req, res) => {
       orderBy: {
         year: "desc",
       },
+
       include: {
+        months: {
+          orderBy: {
+            monthNumber: "asc",
+          },
+        },
+
         _count: {
           select: {
             quranUsages: true,
@@ -42,8 +49,18 @@ router.get("/:id", async (req, res) => {
       },
 
       include: {
+        // Get all 12 months
+        months: {
+          orderBy: {
+            monthNumber: "asc",
+          },
+        },
+
+        // Qur'an usages with Month
         quranUsages: {
           include: {
+            calendarMonth: true,
+
             quranVerse: {
               include: {
                 topic: true,
@@ -52,8 +69,11 @@ router.get("/:id", async (req, res) => {
           },
         },
 
+        // Hadith usages with Month
         hadithUsages: {
           include: {
+            calendarMonth: true,
+
             hadith: {
               include: {
                 topic: true,
@@ -105,9 +125,40 @@ router.post("/", async (req, res) => {
       });
     }
 
+    const monthNames = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+
+    // Create year and automatically create 12 months
     const newYear = await prisma.calendarYear.create({
       data: {
         year,
+
+        months: {
+          create: monthNames.map((name, index) => ({
+            monthNumber: index + 1,
+            name,
+          })),
+        },
+      },
+
+      include: {
+        months: {
+          orderBy: {
+            monthNumber: "asc",
+          },
+        },
       },
     });
 

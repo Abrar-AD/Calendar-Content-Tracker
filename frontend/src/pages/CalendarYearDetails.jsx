@@ -16,6 +16,7 @@ function CalendarYearDetails() {
 
   const [yearData, setYearData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedMonthId, setSelectedMonthId] = useState(null);
 
   useEffect(() => {
     const fetchYearDetails = async () => {
@@ -27,6 +28,14 @@ function CalendarYearDetails() {
         );
 
         setYearData(response.data);
+
+        // Automatically select first month
+        if (
+          response.data.months &&
+          response.data.months.length > 0
+        ) {
+          setSelectedMonthId(response.data.months[0].id);
+        }
       } catch (error) {
         console.error(
           "Failed to load year details:",
@@ -67,9 +76,52 @@ function CalendarYearDetails() {
     );
   }
 
+  const selectedMonth = yearData.months?.find(
+    (month) =>
+      Number(month.id) === Number(selectedMonthId)
+  );
+
+  // Qur'an usages for selected month
+  const monthQuranUsages =
+    yearData.quranUsages?.filter(
+      (usage) =>
+        Number(usage.calendarMonthId) ===
+        Number(selectedMonthId)
+    ) || [];
+
+  // Hadith usages for selected month
+  const monthHadithUsages =
+    yearData.hadithUsages?.filter(
+      (usage) =>
+        Number(usage.calendarMonthId) ===
+        Number(selectedMonthId)
+    ) || [];
+
+  // Count content for each month
+  const getMonthCounts = (monthId) => {
+    const quranCount =
+      yearData.quranUsages?.filter(
+        (usage) =>
+          Number(usage.calendarMonthId) ===
+          Number(monthId)
+      ).length || 0;
+
+    const hadithCount =
+      yearData.hadithUsages?.filter(
+        (usage) =>
+          Number(usage.calendarMonthId) ===
+          Number(monthId)
+      ).length || 0;
+
+    return {
+      quranCount,
+      hadithCount,
+      total: quranCount + hadithCount,
+    };
+  };
+
   return (
     <div className="space-y-8">
-
       {/* Back Button */}
       <button
         onClick={() => navigate("/calendar-years")}
@@ -81,9 +133,7 @@ function CalendarYearDetails() {
 
       {/* Header */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-
         <div className="flex items-center gap-4">
-
           <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-green-50 text-green-700">
             <CalendarDays size={28} />
           </div>
@@ -97,45 +147,127 @@ function CalendarYearDetails() {
               {yearData.year}
             </h1>
           </div>
-
         </div>
 
-        {/* Stats */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-
+        {/* Overall Stats */}
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-lg bg-gray-50 p-4">
-
             <div className="flex items-center gap-2 text-gray-500">
               <BookOpen size={18} />
-              Qur'an Verses
+              Qur'an Usages
             </div>
 
             <p className="mt-2 text-2xl font-bold text-gray-900">
-              {yearData.quranUsages.length}
+              {yearData.quranUsages?.length || 0}
             </p>
-
           </div>
 
           <div className="rounded-lg bg-gray-50 p-4">
-
             <div className="flex items-center gap-2 text-gray-500">
               <Library size={18} />
-              Hadith
+              Hadith Usages
             </div>
 
             <p className="mt-2 text-2xl font-bold text-gray-900">
-              {yearData.hadithUsages.length}
+              {yearData.hadithUsages?.length || 0}
             </p>
-
           </div>
 
+          <div className="rounded-lg bg-gray-50 p-4">
+            <div className="flex items-center gap-2 text-gray-500">
+              <CalendarDays size={18} />
+              Months
+            </div>
+
+            <p className="mt-2 text-2xl font-bold text-gray-900">
+              {yearData.months?.length || 0}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Month Selection */}
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-gray-900">
+            Select Month
+          </h2>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Select a month to view its Qur'an verses and
+            Hadith.
+          </p>
         </div>
 
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          {yearData.months?.map((month) => {
+            const counts = getMonthCounts(month.id);
+
+            const isSelected =
+              Number(selectedMonthId) ===
+              Number(month.id);
+
+            return (
+              <button
+                key={month.id}
+                onClick={() =>
+                  setSelectedMonthId(month.id)
+                }
+                className={`rounded-xl border p-3 text-left transition ${
+                  isSelected
+                    ? "border-green-600 bg-green-50 ring-1 ring-green-600"
+                    : "border-gray-200 bg-white hover:border-green-300 hover:bg-green-50/50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-sm font-semibold ${
+                      isSelected
+                        ? "text-green-800"
+                        : "text-gray-800"
+                    }`}
+                  >
+                    {month.name}
+                  </span>
+
+                  {counts.total > 0 && (
+                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-green-100 px-1.5 text-xs font-semibold text-green-700">
+                      {counts.total}
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-2 text-xs text-gray-500">
+                  {counts.quranCount} Qur'an ·{" "}
+                  {counts.hadithCount} Hadith
+                </p>
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Selected Month Header */}
+      {selectedMonth && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-green-700">
+            <CalendarDays size={20} />
+          </div>
+
+          <div>
+            <p className="text-sm text-gray-500">
+              Viewing content for
+            </p>
+
+            <h2 className="text-2xl font-bold text-gray-900">
+              {selectedMonth.name} {yearData.year}
+            </h2>
+          </div>
+        </div>
+      )}
 
       {/* Qur'an Verses */}
       <div className="space-y-4">
-
         <div className="flex items-center gap-2">
           <BookOpen
             size={21}
@@ -147,16 +279,13 @@ function CalendarYearDetails() {
           </h2>
 
           <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
-            {yearData.quranUsages.length}
+            {monthQuranUsages.length}
           </span>
         </div>
 
-        {yearData.quranUsages.length > 0 ? (
-
+        {monthQuranUsages.length > 0 ? (
           <div className="space-y-4">
-
-            {yearData.quranUsages.map((usage) => {
-
+            {monthQuranUsages.map((usage) => {
               const verse = usage.quranVerse;
 
               return (
@@ -164,11 +293,8 @@ function CalendarYearDetails() {
                   key={usage.id}
                   className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
                 >
-
                   <div className="flex flex-col justify-between gap-3 sm:flex-row">
-
                     <div>
-
                       <h3 className="font-bold text-gray-900">
                         {verse.surahName}
                       </h3>
@@ -177,7 +303,6 @@ function CalendarYearDetails() {
                         Qur'an {verse.surahNumber}:
                         {verse.ayahNumber}
                       </p>
-
                     </div>
 
                     {verse.topic && (
@@ -186,7 +311,6 @@ function CalendarYearDetails() {
                         {verse.topic.name}
                       </span>
                     )}
-
                   </div>
 
                   <div className="mt-4 rounded-lg bg-gray-50 p-4">
@@ -194,28 +318,29 @@ function CalendarYearDetails() {
                       {verse.content}
                     </p>
                   </div>
-
                 </div>
               );
             })}
-
           </div>
-
         ) : (
+          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+            <BookOpen
+              size={32}
+              className="mx-auto text-gray-300"
+            />
 
-          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-400">
-            No Qur'an verses used in this calendar year.
+            <p className="mt-3 text-sm text-gray-400">
+              No Qur'an verses used in{" "}
+              {selectedMonth?.name || "this month"}{" "}
+              {yearData.year}.
+            </p>
           </div>
-
         )}
-
       </div>
 
       {/* Hadith */}
       <div className="space-y-4">
-
         <div className="flex items-center gap-2">
-
           <Library
             size={21}
             className="text-green-700"
@@ -226,17 +351,13 @@ function CalendarYearDetails() {
           </h2>
 
           <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
-            {yearData.hadithUsages.length}
+            {monthHadithUsages.length}
           </span>
-
         </div>
 
-        {yearData.hadithUsages.length > 0 ? (
-
+        {monthHadithUsages.length > 0 ? (
           <div className="space-y-4">
-
-            {yearData.hadithUsages.map((usage) => {
-
+            {monthHadithUsages.map((usage) => {
               const hadith = usage.hadith;
 
               return (
@@ -244,11 +365,8 @@ function CalendarYearDetails() {
                   key={usage.id}
                   className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
                 >
-
                   <div className="flex flex-col justify-between gap-3 sm:flex-row">
-
                     <div>
-
                       <h3 className="font-bold text-gray-900">
                         {hadith.collection}
                       </h3>
@@ -256,7 +374,6 @@ function CalendarYearDetails() {
                       <p className="mt-1 text-sm font-medium text-green-700">
                         Hadith {hadith.hadithNumber}
                       </p>
-
                     </div>
 
                     {hadith.topic && (
@@ -265,7 +382,6 @@ function CalendarYearDetails() {
                         {hadith.topic.name}
                       </span>
                     )}
-
                   </div>
 
                   <div className="mt-4 rounded-lg bg-gray-50 p-4">
@@ -273,26 +389,27 @@ function CalendarYearDetails() {
                       {hadith.content}
                     </p>
                   </div>
-
                 </div>
               );
             })}
-
           </div>
-
         ) : (
+          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+            <Library
+              size={32}
+              className="mx-auto text-gray-300"
+            />
 
-          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-400">
-            No Hadith used in this calendar year.
+            <p className="mt-3 text-sm text-gray-400">
+              No Hadith used in{" "}
+              {selectedMonth?.name || "this month"}{" "}
+              {yearData.year}.
+            </p>
           </div>
-
         )}
-
       </div>
-
     </div>
   );
 }
 
 export default CalendarYearDetails;
-

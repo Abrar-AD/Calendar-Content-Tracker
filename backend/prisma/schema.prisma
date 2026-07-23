@@ -17,8 +17,25 @@ model CalendarYear {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  months       CalendarMonth[]
   quranUsages  QuranUsage[]
   hadithUsages HadithUsage[]
+}
+
+model CalendarMonth {
+  id             Int      @id @default(autoincrement())
+  monthNumber    Int
+  name           String
+  calendarYearId Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  calendarYear CalendarYear  @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+
+  quranUsages  QuranUsage[]
+  hadithUsages HadithUsage[]
+
+  @@unique([calendarYearId, monthNumber])
 }
 
 model Topic {
@@ -64,26 +81,29 @@ model Hadith {
 }
 
 model QuranUsage {
-  id             Int      @id @default(autoincrement())
-  quranVerseId   Int
-  calendarYearId Int
-  createdAt      DateTime @default(now())
+  id              Int      @id @default(autoincrement())
+  quranVerseId    Int
+  calendarYearId  Int
+  calendarMonthId Int?
+  createdAt       DateTime @default(now())
 
-  quranVerse  QuranVerse  @relation(fields: [quranVerseId], references: [id], onDelete: Cascade)
-  calendarYear CalendarYear @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+  quranVerse    QuranVerse     @relation(fields: [quranVerseId], references: [id], onDelete: Cascade)
+  calendarYear  CalendarYear   @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+  calendarMonth CalendarMonth? @relation(fields: [calendarMonthId], references: [id], onDelete: SetNull)
 
-  @@unique([quranVerseId, calendarYearId])
+  @@unique([quranVerseId, calendarYearId, calendarMonthId])
 }
 
 model HadithUsage {
-  id             Int      @id @default(autoincrement())
-  hadithId       Int
-  calendarYearId Int
-  createdAt      DateTime @default(now())
+  id              Int      @id @default(autoincrement())
+  hadithId        Int
+  calendarYearId  Int
+  calendarMonthId Int?
+  createdAt       DateTime @default(now())
 
-  hadith       Hadith       @relation(fields: [hadithId], references: [id], onDelete: Cascade)
-  calendarYear CalendarYear @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+  hadith        Hadith         @relation(fields: [hadithId], references: [id], onDelete: Cascade)
+  calendarYear  CalendarYear   @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+  calendarMonth CalendarMonth? @relation(fields: [calendarMonthId], references: [id], onDelete: SetNull)
 
-  @@unique([hadithId, calendarYearId])
+  @@unique([hadithId, calendarYearId, calendarMonthId])
 }
-

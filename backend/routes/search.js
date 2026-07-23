@@ -91,6 +91,7 @@ router.get("/", async (req, res) => {
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -144,6 +145,7 @@ router.get("/", async (req, res) => {
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },

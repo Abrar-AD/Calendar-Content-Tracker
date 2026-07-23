@@ -11,11 +11,14 @@ router.get("/", async (req, res) => {
         { surahNumber: "asc" },
         { ayahNumber: "asc" },
       ],
+
       include: {
         topic: true,
+
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -38,12 +41,17 @@ router.get("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     const verse = await prisma.quranVerse.findUnique({
-      where: { id },
+      where: {
+        id,
+      },
+
       include: {
         topic: true,
+
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -75,7 +83,7 @@ router.post("/", async (req, res) => {
       ayahNumber,
       content,
       topicId,
-      calendarYearIds = [],
+      calendarUsages = [],
     } = req.body;
 
     if (
@@ -89,6 +97,7 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // Check if verse already exists
     const existingVerse =
       await prisma.quranVerse.findUnique({
         where: {
@@ -101,11 +110,11 @@ router.post("/", async (req, res) => {
 
     if (existingVerse) {
       return res.status(409).json({
-        message:
-          "This Qur'an verse already exists",
+        message: "This Qur'an verse already exists",
       });
     }
 
+    // Create verse
     const verse = await prisma.quranVerse.create({
       data: {
         surahName: surahName.trim(),
@@ -118,12 +127,16 @@ router.post("/", async (req, res) => {
           : null,
 
         usages: {
-          create: calendarYearIds.map(
-            (calendarYearId) => ({
-              calendarYearId:
-                Number(calendarYearId),
-            })
-          ),
+          create: calendarUsages.map((usage) => ({
+            calendarYearId: Number(
+              usage.calendarYearId
+            ),
+
+            calendarMonthId:
+              usage.calendarMonthId
+                ? Number(usage.calendarMonthId)
+                : null,
+          })),
         },
       },
 
@@ -133,6 +146,7 @@ router.post("/", async (req, res) => {
         usages: {
           include: {
             calendarYear: true,
+            calendarMonth: true,
           },
         },
       },
@@ -160,8 +174,19 @@ router.put("/:id", async (req, res) => {
       ayahNumber,
       content,
       topicId,
-      calendarYearIds = [],
+      calendarUsages = [],
     } = req.body;
+
+    if (
+      !surahName ||
+      !surahNumber ||
+      !ayahNumber ||
+      !content
+    ) {
+      return res.status(400).json({
+        message: "Required fields are missing",
+      });
+    }
 
     const verse = await prisma.$transaction(
       async (tx) => {
@@ -172,7 +197,7 @@ router.put("/:id", async (req, res) => {
           },
         });
 
-        // Update verse and create new usage
+        // Update verse and create new Year + Month usages
         return tx.quranVerse.update({
           where: {
             id,
@@ -189,10 +214,18 @@ router.put("/:id", async (req, res) => {
               : null,
 
             usages: {
-              create: calendarYearIds.map(
-                (calendarYearId) => ({
-                  calendarYearId:
-                    Number(calendarYearId),
+              create: calendarUsages.map(
+                (usage) => ({
+                  calendarYearId: Number(
+                    usage.calendarYearId
+                  ),
+
+                  calendarMonthId:
+                    usage.calendarMonthId
+                      ? Number(
+                          usage.calendarMonthId
+                        )
+                      : null,
                 })
               ),
             },
@@ -204,6 +237,7 @@ router.put("/:id", async (req, res) => {
             usages: {
               include: {
                 calendarYear: true,
+                calendarMonth: true,
               },
             },
           },
@@ -234,8 +268,7 @@ router.delete("/:id", async (req, res) => {
     });
 
     res.json({
-      message:
-        "Qur'an verse deleted successfully",
+      message: "Qur'an verse deleted successfully",
     });
   } catch (error) {
     console.error(error);
@@ -248,4 +281,3 @@ router.delete("/:id", async (req, res) => {
 });
 
 module.exports = router;
-

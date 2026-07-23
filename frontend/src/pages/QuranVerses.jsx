@@ -15,14 +15,14 @@ const VERSES_API = "http://localhost:5000/api/quran-verses";
 const TOPICS_API = "http://localhost:5000/api/topics";
 const YEARS_API = "http://localhost:5000/api/calendar-years";
 
-const emptyForm = {
+const getEmptyForm = () => ({
   surahName: "",
   surahNumber: "",
   ayahNumber: "",
   content: "",
   topicId: "",
-  calendarYearIds: [],
-};
+  calendarUsages: [],
+});
 
 function QuranVerses() {
   const [verses, setVerses] = useState([]);
@@ -33,7 +33,7 @@ function QuranVerses() {
   const [showModal, setShowModal] = useState(false);
   const [editingVerse, setEditingVerse] = useState(null);
 
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(getEmptyForm());
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -75,14 +75,21 @@ function QuranVerses() {
       verse.content.toLowerCase().includes(search) ||
       (verse.topic?.name || "")
         .toLowerCase()
-        .includes(search)
+        .includes(search) ||
+      verse.usages?.some(
+        (usage) =>
+          String(usage.calendarYear?.year || "").includes(search) ||
+          (usage.calendarMonth?.name || "")
+            .toLowerCase()
+            .includes(search)
+      )
     );
   });
 
   // Open Add Modal
   const openAddModal = () => {
     setEditingVerse(null);
-    setForm(emptyForm);
+    setForm(getEmptyForm());
     setShowModal(true);
   };
 
@@ -96,36 +103,133 @@ function QuranVerses() {
       ayahNumber: verse.ayahNumber,
       content: verse.content,
       topicId: verse.topicId || "",
-      calendarYearIds: verse.usages.map(
-        (usage) => usage.calendarYear.id
-      ),
+
+      calendarUsages: verse.usages.map((usage) => ({
+        calendarYearId: usage.calendarYearId,
+        calendarMonthId: usage.calendarMonthId,
+      })),
     });
 
     setShowModal(true);
   };
 
-  // Input Change
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  // Close Modal
+  const closeModal = () => {
+    if (saving) return;
+
+    setShowModal(false);
+    setEditingVerse(null);
+    setForm(getEmptyForm());
   };
 
-  // Calendar Year Checkbox
-  const handleYearChange = (yearId) => {
+  // Input Change
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((currentForm) => ({
+      ...currentForm,
+      [name]: value,
+    }));
+  };
+
+  // Check if a specific Year + Month is selected
+  const isMonthSelected = (yearId, monthId) => {
+    return form.calendarUsages.some(
+      (usage) =>
+        Number(usage.calendarYearId) === Number(yearId) &&
+        Number(usage.calendarMonthId) === Number(monthId)
+    );
+  };
+
+  // Select / Unselect Month
+  const handleMonthChange = (yearId, monthId) => {
     setForm((currentForm) => {
       const alreadySelected =
-        currentForm.calendarYearIds.includes(yearId);
+        currentForm.calendarUsages.some(
+          (usage) =>
+            Number(usage.calendarYearId) === Number(yearId) &&
+            Number(usage.calendarMonthId) === Number(monthId)
+        );
+
+      if (alreadySelected) {
+        return {
+          ...currentForm,
+
+          calendarUsages:
+            currentForm.calendarUsages.filter(
+              (usage) =>
+                !(
+                  Number(usage.calendarYearId) ===
+                    Number(yearId) &&
+                  Number(usage.calendarMonthId) ===
+                    Number(monthId)
+                )
+            ),
+        };
+      }
 
       return {
         ...currentForm,
 
-        calendarYearIds: alreadySelected
-          ? currentForm.calendarYearIds.filter(
-              (id) => id !== yearId
-            )
-          : [...currentForm.calendarYearIds, yearId],
+        calendarUsages: [
+          ...currentForm.calendarUsages,
+          {
+            calendarYearId: Number(yearId),
+            calendarMonthId: Number(monthId),
+          },
+        ],
+      };
+    });
+  };
+
+  // Select / Unselect all months of a year
+  const handleSelectAllMonths = (year) => {
+    const months = year.months || [];
+
+    if (months.length === 0) return;
+
+    setForm((currentForm) => {
+      const allSelected = months.every((month) =>
+        currentForm.calendarUsages.some(
+          (usage) =>
+            Number(usage.calendarYearId) ===
+              Number(year.id) &&
+            Number(usage.calendarMonthId) ===
+              Number(month.id)
+        )
+      );
+
+      if (allSelected) {
+        return {
+          ...currentForm,
+
+          calendarUsages:
+            currentForm.calendarUsages.filter(
+              (usage) =>
+                Number(usage.calendarYearId) !==
+                Number(year.id)
+            ),
+        };
+      }
+
+      const usagesWithoutThisYear =
+        currentForm.calendarUsages.filter(
+          (usage) =>
+            Number(usage.calendarYearId) !==
+            Number(year.id)
+        );
+
+      const allMonthUsages = months.map((month) => ({
+        calendarYearId: Number(year.id),
+        calendarMonthId: Number(month.id),
+      }));
+
+      return {
+        ...currentForm,
+        calendarUsages: [
+          ...usagesWithoutThisYear,
+          ...allMonthUsages,
+        ],
       };
     });
   };
@@ -148,17 +252,26 @@ function QuranVerses() {
       setSaving(true);
 
       const data = {
-        surahName: form.surahName,
+        surahName: form.surahName.trim(),
         surahNumber: Number(form.surahNumber),
         ayahNumber: Number(form.ayahNumber),
-        content: form.content,
+        content: form.content.trim(),
 
         topicId: form.topicId
           ? Number(form.topicId)
           : null,
 
-        calendarYearIds:
-          form.calendarYearIds.map(Number),
+        calendarUsages: form.calendarUsages.map(
+          (usage) => ({
+            calendarYearId: Number(
+              usage.calendarYearId
+            ),
+
+            calendarMonthId: usage.calendarMonthId
+              ? Number(usage.calendarMonthId)
+              : null,
+          })
+        ),
       };
 
       if (editingVerse) {
@@ -172,7 +285,7 @@ function QuranVerses() {
 
       setShowModal(false);
       setEditingVerse(null);
-      setForm(emptyForm);
+      setForm(getEmptyForm());
 
       await fetchData();
     } catch (error) {
@@ -219,7 +332,8 @@ function QuranVerses() {
           </h1>
 
           <p className="mt-2 text-gray-500">
-            Manage Qur'an verses and track their calendar usage.
+            Manage Qur'an verses and track their monthly
+            calendar usage.
           </p>
         </div>
 
@@ -242,7 +356,7 @@ function QuranVerses() {
 
           <input
             type="text"
-            placeholder="Search by Surah, reference, topic or content..."
+            placeholder="Search by Surah, reference, topic, year or month..."
             value={searchTerm}
             onChange={(e) =>
               setSearchTerm(e.target.value)
@@ -336,7 +450,7 @@ function QuranVerses() {
                       </span>
                     </td>
 
-                    {/* Years */}
+                    {/* Year + Month */}
                     <td className="px-6 py-5">
                       <div className="flex flex-wrap gap-2">
                         {verse.usages.length > 0 ? (
@@ -347,10 +461,9 @@ function QuranVerses() {
                             >
                               <CalendarDays size={12} />
 
-                              {
-                                usage.calendarYear
-                                  .year
-                              }
+                              {usage.calendarMonth
+                                ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+                                : usage.calendarYear.year}
                             </span>
                           ))
                         ) : (
@@ -389,7 +502,6 @@ function QuranVerses() {
             </table>
           </div>
 
-          {/* Empty */}
           {filteredVerses.length === 0 && (
             <div className="p-12 text-center">
               <BookOpen
@@ -411,8 +523,8 @@ function QuranVerses() {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-          <div className="my-8 w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4">
+          <div className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
@@ -422,14 +534,13 @@ function QuranVerses() {
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-500">
-                  Enter verse information and usage history.
+                  Enter verse information and select the
+                  months in which it was used.
                 </p>
               </div>
 
               <button
-                onClick={() =>
-                  setShowModal(false)
-                }
+                onClick={closeModal}
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
               >
                 <X size={20} />
@@ -503,7 +614,7 @@ function QuranVerses() {
                 />
               </div>
 
-              {/* Topic Dropdown */}
+              {/* Topic */}
               <div>
                 <label className="text-sm font-medium text-gray-700">
                   Topic
@@ -528,50 +639,125 @@ function QuranVerses() {
                     </option>
                   ))}
                 </select>
-
-                {topics.length === 0 && (
-                  <p className="mt-2 text-xs text-orange-600">
-                    No topics available. Create a topic from
-                    the Topics page first.
-                  </p>
-                )}
               </div>
 
-              {/* Calendar Years */}
+              {/* Year + Month Selection */}
               <div>
                 <label className="text-sm font-medium text-gray-700">
-                  Used in Calendar Years
+                  Calendar Usage
                 </label>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  Select all years in which this verse was used.
+                  Select the year and month in which this
+                  verse appeared in the calendar.
                 </p>
 
                 {years.length > 0 ? (
-                  <div className="mt-3 grid max-h-48 grid-cols-2 gap-3 overflow-y-auto rounded-lg border border-gray-200 p-4 sm:grid-cols-3">
-                    {years.map((year) => (
-                      <label
-                        key={year.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg p-2 hover:bg-gray-50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.calendarYearIds.includes(
-                            year.id
-                          )}
-                          onChange={() =>
-                            handleYearChange(
-                              year.id
-                            )
-                          }
-                          className="h-4 w-4 accent-green-700"
-                        />
+                  <div className="mt-4 max-h-96 space-y-4 overflow-y-auto rounded-xl border border-gray-200 p-4">
+                    {years.map((year) => {
+                      const months = year.months || [];
 
-                        <span className="text-sm text-gray-700">
-                          {year.year}
-                        </span>
-                      </label>
-                    ))}
+                      const selectedCount =
+                        months.filter((month) =>
+                          isMonthSelected(
+                            year.id,
+                            month.id
+                          )
+                        ).length;
+
+                      const allSelected =
+                        months.length > 0 &&
+                        selectedCount ===
+                          months.length;
+
+                      return (
+                        <div
+                          key={year.id}
+                          className="rounded-xl border border-gray-200 p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <CalendarDays
+                                  size={18}
+                                  className="text-green-700"
+                                />
+
+                                <h3 className="font-semibold text-gray-900">
+                                  {year.year}
+                                </h3>
+                              </div>
+
+                              <p className="mt-1 text-xs text-gray-500">
+                                {selectedCount} of{" "}
+                                {months.length} months
+                                selected
+                              </p>
+                            </div>
+
+                            {months.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleSelectAllMonths(
+                                    year
+                                  )
+                                }
+                                className="text-xs font-medium text-green-700 hover:text-green-800"
+                              >
+                                {allSelected
+                                  ? "Clear All"
+                                  : "Select All"}
+                              </button>
+                            )}
+                          </div>
+
+                          {months.length > 0 ? (
+                            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                              {months.map(
+                                (month) => (
+                                  <label
+                                    key={
+                                      month.id
+                                    }
+                                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm transition ${
+                                      isMonthSelected(
+                                        year.id,
+                                        month.id
+                                      )
+                                        ? "border-green-300 bg-green-50 text-green-800"
+                                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isMonthSelected(
+                                        year.id,
+                                        month.id
+                                      )}
+                                      onChange={() =>
+                                        handleMonthChange(
+                                          year.id,
+                                          month.id
+                                        )
+                                      }
+                                      className="h-4 w-4 accent-green-700"
+                                    />
+
+                                    {month.name}
+                                  </label>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <p className="mt-3 text-sm text-orange-600">
+                              No months found for
+                              this calendar year.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="mt-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-700">
@@ -586,9 +772,7 @@ function QuranVerses() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() =>
-                    setShowModal(false)
-                  }
+                  onClick={closeModal}
                   className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
@@ -622,4 +806,3 @@ function QuranVerses() {
 }
 
 export default QuranVerses;
-

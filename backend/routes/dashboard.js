@@ -19,31 +19,41 @@ router.get("/", async (req, res) => {
       prisma.topic.count(),
       prisma.calendarYear.count(),
 
+      // Recent Qur'an Verses
       prisma.quranVerse.findMany({
         take: 5,
+
         orderBy: {
           createdAt: "desc",
         },
+
         include: {
           topic: true,
+
           usages: {
             include: {
               calendarYear: true,
+              calendarMonth: true,
             },
           },
         },
       }),
 
+      // Recent Hadith
       prisma.hadith.findMany({
         take: 5,
+
         orderBy: {
           createdAt: "desc",
         },
+
         include: {
           topic: true,
+
           usages: {
             include: {
               calendarYear: true,
+              calendarMonth: true,
             },
           },
         },
