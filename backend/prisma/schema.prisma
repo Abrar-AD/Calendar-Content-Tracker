@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model CalendarYear {
+  id        Int      @id @default(autoincrement())
+  year      Int      @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quranUsages  QuranUsage[]
+  hadithUsages HadithUsage[]
+}
+
+model Topic {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  quranVerses QuranVerse[]
+  hadiths     Hadith[]
+}
+
+model QuranVerse {
+  id          Int      @id @default(autoincrement())
+  surahName   String
+  surahNumber Int
+  ayahNumber  Int
+  content     String
+  topicId     Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topic  Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  usages QuranUsage[]
+
+  @@unique([surahNumber, ayahNumber])
+}
+
+model Hadith {
+  id           Int      @id @default(autoincrement())
+  collection   String
+  hadithNumber String
+  content      String
+  topicId      Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  topic  Topic?        @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  usages HadithUsage[]
+
+  @@unique([collection, hadithNumber])
+}
+
+model QuranUsage {
+  id             Int      @id @default(autoincrement())
+  quranVerseId   Int
+  calendarYearId Int
+  createdAt      DateTime @default(now())
+
+  quranVerse  QuranVerse  @relation(fields: [quranVerseId], references: [id], onDelete: Cascade)
+  calendarYear CalendarYear @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+
+  @@unique([quranVerseId, calendarYearId])
+}
+
+model HadithUsage {
+  id             Int      @id @default(autoincrement())
+  hadithId       Int
+  calendarYearId Int
+  createdAt      DateTime @default(now())
+
+  hadith       Hadith       @relation(fields: [hadithId], references: [id], onDelete: Cascade)
+  calendarYear CalendarYear @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+
+  @@unique([hadithId, calendarYearId])
+}
+
