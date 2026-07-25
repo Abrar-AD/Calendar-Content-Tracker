@@ -9,7 +9,7 @@ const quranVerseRoutes = require("./routes/quranVerses");
 const hadithRoutes = require("./routes/hadith");
 const searchRoutes = require("./routes/search");
 const dashboardRoutes = require("./routes/dashboard");
-
+const importExportRoutes = require("./routes/importExport");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -23,8 +23,7 @@ app.use("/api/quran-verses", quranVerseRoutes);
 app.use("/api/hadith", hadithRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/dashboard", dashboardRoutes);
-
-
+app.use("/api/import-export", importExportRoutes);
 
 app.get("/", (req, res) => {
   res.json({
