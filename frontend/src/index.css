@@ -1,1 +1,76 @@
 @import "tailwindcss";
+
+/* Global enhancements */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+::selection {
+    background-color: #15803d;
+  color: #fff;
+}
+
+/* ---------- Premium Scrollbar ---------- */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* Chrome / Edge / Brave */
+*::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background 0.25s ease;
+}
+
+/* Hover */
+*:hover::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+/* While dragging */
+*::-webkit-scrollbar-thumb:active {
+  background: rgba(71, 85, 105, 0.65);
+}
+
+/* Firefox Hover */
+*:hover {
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+}
+
+
+
+

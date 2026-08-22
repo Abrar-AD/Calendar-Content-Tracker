@@ -31,6 +31,89 @@ router.get("/", async (req, res) => {
   }
 });
 
+// GET single topic with all content
+router.get("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    const topic = await prisma.topic.findUnique({
+      where: {
+        id,
+      },
+      include: {
+        quranVerses: {
+          orderBy: [
+            { surahNumber: "asc" },
+            { ayahNumber: "asc" },
+          ],
+          include: {
+            usages: {
+              include: {
+                calendarYear: true,
+                calendarMonth: true,
+              },
+              orderBy: [
+                {
+                  calendarYear: {
+                    year: "desc",
+                  },
+                },
+                {
+                  calendarMonth: {
+                    monthNumber: "asc",
+                  },
+                },
+              ],
+            },
+          },
+        },
+
+        hadiths: {
+          orderBy: [
+            { collection: "asc" },
+            { hadithNumber: "asc" },
+          ],
+          include: {
+            usages: {
+              include: {
+                calendarYear: true,
+                calendarMonth: true,
+              },
+              orderBy: [
+                {
+                  calendarYear: {
+                    year: "desc",
+                  },
+                },
+                {
+                  calendarMonth: {
+                    monthNumber: "asc",
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+
+    if (!topic) {
+      return res.status(404).json({
+        message: "Topic not found",
+      });
+    }
+
+    res.json(topic);
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      message: "Failed to fetch topic",
+      error: error.message,
+    });
+  }
+});
+
 // CREATE topic
 router.post("/", async (req, res) => {
   try {

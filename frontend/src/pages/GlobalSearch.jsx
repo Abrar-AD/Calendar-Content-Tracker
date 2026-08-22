@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import StatusBadge from "../components/StatusBadge";
 import {
   Search,
   BookOpen,
@@ -9,7 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-const SEARCH_API = "http://localhost:5000/api/search";
+const SEARCH_API = `${import.meta.env.VITE_API_URL}/api/search`;
 
 function GlobalSearch() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -56,7 +57,7 @@ function GlobalSearch() {
   const totalResults = results.quranVerses.length + results.hadiths.length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-4">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Global Search</h1>
@@ -90,7 +91,12 @@ function GlobalSearch() {
           <button
             type="submit"
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-7 py-3.5 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-7 py-3.5 font-medium text-white hover:bg-green-800 disabled:opacity-60 hover:scale-[1.02] cursor-pointer
+active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
           >
             {loading ? (
               <Loader2 size={19} className="animate-spin" />
@@ -102,8 +108,8 @@ function GlobalSearch() {
           </button>
         </form>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="text-xs text-gray-400">Try:</span>
+        <div className="mt-4 flex flex-wrap gap-2 ">
+          <span className="text-xs text-gray-400 self-center">Try:</span>
 
           <span className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600">
             2:153
@@ -161,7 +167,7 @@ function GlobalSearch() {
 
       {/* Results */}
       {!loading && hasSearched && totalResults > 0 && (
-        <div className="space-y-8">
+        <div className="h-[calc(100dvh-360px)] overflow-y-auto space-y-8 pr-1">
           {/* Results Summary */}
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-500">
@@ -243,11 +249,9 @@ function GlobalSearch() {
                                 : usage.calendarYear.year}
                             </span>
                           ))
-                        ) : (
-                          <span className="text-sm text-gray-400">
-                            No calendar usage
-                          </span>
-                        )}
+                       ) : (
+  <StatusBadge show />
+)}
                       </div>
                     </div>
                   </div>
@@ -324,11 +328,9 @@ function GlobalSearch() {
                                 : usage.calendarYear.year}
                             </span>
                           ))
-                        ) : (
-                          <span className="text-sm text-gray-400">
-                            No calendar usage
-                          </span>
-                        )}
+                       ) : (
+  <StatusBadge show />
+)}
                       </div>
                     </div>
                   </div>

@@ -4,6 +4,7 @@ import Dashboard from "./pages/Dashboard";
 import GlobalSearch from "./pages/GlobalSearch";
 import CalendarYears from "./pages/CalendarYears";
 import Topics from "./pages/Topics";
+import TopicDetails from "./pages/TopicDetails";
 import QuranVerses from "./pages/QuranVerses";
 import Hadith from "./pages/Hadith";
 import ImportExport from "./pages/ImportExport";
@@ -19,6 +20,7 @@ function App() {
           <Route path="/search" element={<GlobalSearch />} />
           <Route path="/calendar-years" element={<CalendarYears />} />
           <Route path="/topics" element={<Topics />} />
+          <Route path="/topics/:id" element={<TopicDetails />} />
           <Route path="/quran-verses" element={<QuranVerses />} />
           <Route path="/hadith" element={<Hadith />} />
           <Route path="/import-export" element={<ImportExport />} />

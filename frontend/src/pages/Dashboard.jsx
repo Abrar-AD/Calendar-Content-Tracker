@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { BookOpen, Library, Tags, CalendarDays, Loader2 } from "lucide-react";
+import {
+  BookOpen,
+  Library,
+  Tags,
+  CalendarDays,
+  Loader2,
+  CircleOff,
+} from "lucide-react";
 
-const DASHBOARD_API = "http://localhost:5000/api/dashboard";
+const DASHBOARD_API = `${import.meta.env.VITE_API_URL}/api/dashboard`;
 
 function Dashboard() {
   const [data, setData] = useState(null);
@@ -66,42 +73,62 @@ function Dashboard() {
       value: data.stats.totalCalendarYears,
       icon: CalendarDays,
     },
+    {
+      title: "Unused Qur'an",
+      value: data.stats.totalUnusedQuranVerses,
+      icon: CircleOff,
+    },
+    {
+      title: "Unused Hadith",
+      value: data.stats.totalUnusedHadiths,
+      icon: CircleOff,
+    },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-4">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+            Dashboard
+          </h1>
 
-        <p className="mt-2 text-gray-500">
-          Overview of your Qur'an and Hadith calendar database.
-        </p>
+          <p className="mt-1 text-sm text-gray-500">
+            Overview of your Qur'an and Hadith calendar database.
+          </p>
+        </div>
       </div>
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 cursor-pointer">
         {stats.map((stat) => {
           const Icon = stat.icon;
 
           return (
             <div
               key={stat.title}
-              className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+              className="group rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-green-200"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-500">
+                  {/* <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">
                     {stat.title}
-                  </p>
+                  </p> */}
+                  <p className="h-10 flex items-start text-sm font-semibold uppercase tracking-wide text-gray-500">
+  {stat.title}
+</p>
 
-                  <p className="mt-3 text-3xl font-bold text-gray-900">
-                    {stat.value}
-                  </p>
+                  {/* <p className="mt-4 text-4xl font-bold tracking-tight text-gray-900">
+                    {stat.value.toLocaleString()}
+                  </p> */}
+                  <p className="mt-4 min-h-[48px] flex items-end text-4xl font-bold tracking-tight text-gray-900">
+  {stat.value.toLocaleString()}
+</p>
                 </div>
 
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-50 text-green-700">
-                  <Icon size={24} />
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-green-100 text-green-700 transition-colors duration-300 group-hover:bg-green-700 group-hover:text-white">
+                  <Icon size={26} strokeWidth={2} />
                 </div>
               </div>
             </div>
@@ -112,9 +139,9 @@ function Dashboard() {
       {/* Recent Content */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {/* Recent Qur'an */}
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-gray-100 p-6">
-            <div className="rounded-lg bg-green-50 p-2 text-green-700">
+        <div className="rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:border-green-200 hover:shadow-lg">
+          <div className="flex items-center gap-4 border-b border-gray-100 px-6 py-5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-100 text-green-700">
               <BookOpen size={20} />
             </div>
 
@@ -127,37 +154,40 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="divide-y divide-gray-100">
+          <div className="max-h-[600px] divide-y divide-gray-100 overflow-y-auto">
             {data.recentQuranVerses.length > 0 ? (
               data.recentQuranVerses.map((verse) => (
-                <div key={verse.id} className="p-5">
-                  <div className="flex items-start justify-between gap-4">
+                <div
+                  key={verse.id}
+                  className="group cursor-pointer p-5 transition-all duration-300 hover:bg-gray-50"
+                >
+                  <div className="group flex items-start justify-between gap-4">
                     <div>
-                      <p className="font-semibold text-gray-900">
+                      <p className="text-base font-semibold text-gray-900 transition-colors duration-300 group-hover:text-green-700">
                         {verse.surahName}
                       </p>
 
-                      <p className="mt-1 text-sm font-medium text-green-700">
+                      <p className="mt-1 text-sm font-semibold text-green-700">
                         Qur'an {verse.surahNumber}:{verse.ayahNumber}
                       </p>
                     </div>
 
                     {verse.topic && (
-                      <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                      <span className="rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
                         {verse.topic.name}
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-500">
+                  <p className="mt-3 line-clamp-3 text-sm leading-7 text-gray-600">
                     {verse.content}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {verse.usages.map((usage) => (
                       <span
                         key={usage.id}
-                        className="flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-500"
+                        className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600"
                       >
                         <CalendarDays size={11} />
 
@@ -170,7 +200,7 @@ function Dashboard() {
                 </div>
               ))
             ) : (
-              <div className="p-10 text-center text-sm text-gray-400">
+              <div className="flex min-h-[220px] items-center justify-center p-10 text-center text-sm text-gray-400">
                 No Qur'an verses added yet.
               </div>
             )}
@@ -178,7 +208,7 @@ function Dashboard() {
         </div>
 
         {/* Recent Hadith */}
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:border-green-200 hover:shadow-lg">
           <div className="flex items-center gap-3 border-b border-gray-100 p-6">
             <div className="rounded-lg bg-green-50 p-2 text-green-700">
               <Library size={20} />
@@ -193,37 +223,40 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="divide-y divide-gray-100">
+          <div className="max-h-[600px] divide-y divide-gray-100 overflow-y-auto">
             {data.recentHadiths.length > 0 ? (
               data.recentHadiths.map((hadith) => (
-                <div key={hadith.id} className="p-5">
-                  <div className="flex items-start justify-between gap-4">
+                <div
+                  key={hadith.id}
+                  className="group cursor-pointer p-5 transition-all duration-300 hover:bg-gray-50"
+                >
+                  <div className="group flex items-start justify-between gap-4">
                     <div>
-                      <p className="font-semibold text-gray-900">
+                      <p className="text-base font-semibold text-gray-900 transition-colors duration-300 group-hover:text-green-700">
                         {hadith.collection}
                       </p>
 
-                      <p className="mt-1 text-sm font-medium text-green-700">
+                      <p className="mt-1 text-sm font-semibold text-green-700">
                         Hadith {hadith.hadithNumber}
                       </p>
                     </div>
 
                     {hadith.topic && (
-                      <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                      <span className="rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
                         {hadith.topic.name}
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-500">
+                  <p className="mt-3 line-clamp-3 text-sm leading-7 text-gray-600">
                     {hadith.content}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {hadith.usages.map((usage) => (
                       <span
                         key={usage.id}
-                        className="flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-500"
+                        className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600"
                       >
                         <CalendarDays size={11} />
 
@@ -236,7 +269,7 @@ function Dashboard() {
                 </div>
               ))
             ) : (
-              <div className="p-10 text-center text-sm text-gray-400">
+              <div className="flex min-h-[220px] items-center justify-center p-10 text-center text-sm text-gray-400">
                 No Hadith added yet.
               </div>
             )}

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
+import StatusBadge from "../components/StatusBadge";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -11,9 +14,9 @@ import {
   Loader2,
 } from "lucide-react";
 
-const HADITH_API = "http://localhost:5000/api/hadith";
-const TOPICS_API = "http://localhost:5000/api/topics";
-const YEARS_API = "http://localhost:5000/api/calendar-years";
+const HADITH_API = `${import.meta.env.VITE_API_URL}/api/hadith`;
+const TOPICS_API = `${import.meta.env.VITE_API_URL}/api/topics`;
+const YEARS_API = `${import.meta.env.VITE_API_URL}/api/calendar-years`;
 
 const getEmptyForm = () => ({
   collection: "",
@@ -36,7 +39,10 @@ function Hadith() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
+  const [searchParams, setSearchParams] =
+  useSearchParams();
+  const [viewMode, setViewMode] = useState("all");
+const navigate = useNavigate();
   // Fetch Hadith, Topics and Calendar Years
   const fetchData = async () => {
     try {
@@ -64,28 +70,77 @@ function Hadith() {
     fetchData();
   }, []);
 
-  // Search
-  const filteredHadiths = hadiths.filter((hadith) => {
-    const search = searchTerm.toLowerCase();
+  useEffect(() => {
+  if (showModal) {
+    document.body.style.overflow = "hidden";
+  } else {
+    document.body.style.overflow = "auto";
+  }
 
-    return (
-      hadith.collection.toLowerCase().includes(search) ||
-      hadith.hadithNumber.toLowerCase().includes(search) ||
-      hadith.content.toLowerCase().includes(search) ||
-      (hadith.topic?.name || "")
-        .toLowerCase()
-        .includes(search) ||
-      hadith.usages?.some(
-        (usage) =>
-          String(usage.calendarYear?.year || "").includes(
-            search
-          ) ||
-          (usage.calendarMonth?.name || "")
-            .toLowerCase()
-            .includes(search)
-      )
+  return () => {
+    document.body.style.overflow = "auto";
+  };
+}, [showModal]);
+
+useEffect(() => {
+  const handleEsc = (e) => {
+    if (e.key === "Escape" && showModal && !saving) {
+      closeModal();
+    }
+  };
+
+  window.addEventListener("keydown", handleEsc);
+
+  return () => {
+    window.removeEventListener("keydown", handleEsc);
+  };
+}, [showModal, saving]);
+
+useEffect(() => {
+  if (!hadiths.length) return;
+
+  const editId = searchParams.get("edit");
+
+  if (!editId) return;
+
+  const hadith = hadiths.find(
+    (item) => item.id === Number(editId)
+  );
+
+  if (hadith) {
+    openEditModal(hadith);
+
+    searchParams.delete("edit");
+    setSearchParams(searchParams);
+  }
+}, [hadiths]);
+
+  // Search
+ const filteredHadiths = hadiths.filter((hadith) => {
+  const search = searchTerm.toLowerCase();
+
+  const matchesSearch =
+    hadith.collection.toLowerCase().includes(search) ||
+    hadith.hadithNumber.toLowerCase().includes(search) ||
+    hadith.content.toLowerCase().includes(search) ||
+    (hadith.topic?.name || "")
+      .toLowerCase()
+      .includes(search) ||
+    hadith.usages?.some(
+      (usage) =>
+        String(usage.calendarYear?.year || "").includes(search) ||
+        (usage.calendarMonth?.name || "")
+          .toLowerCase()
+          .includes(search)
     );
-  });
+
+  const matchesView =
+    viewMode === "all"
+      ? true
+      : hadith.usages?.length === 0;
+
+  return matchesSearch && matchesView;
+});
 
   // Open Add Modal
   const openAddModal = () => {
@@ -288,10 +343,18 @@ function Hadith() {
       }
 
       setShowModal(false);
-      setEditingHadith(null);
-      setForm(getEmptyForm());
+setEditingHadith(null);
+setForm(getEmptyForm());
 
-      await fetchData();
+const from = searchParams.get("from");
+
+if (from) {
+  navigate(from);
+  return;
+}
+
+await fetchData();
+
     } catch (error) {
       console.error("Failed to save Hadith:", error);
 
@@ -343,7 +406,11 @@ function Hadith() {
 
         <button
           onClick={openAddModal}
-          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white hover:bg-green-800"
+          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white hover:bg-green-800 hover:scale-[1.02] cursor-pointer active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
         >
           <Plus size={18} />
           Add Hadith
@@ -368,6 +435,31 @@ function Hadith() {
             className="w-full rounded-lg border border-gray-300 py-3 pl-11 pr-4 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
           />
         </div>
+        <div className="mt-4 flex gap-2">
+  <button
+    type="button"
+    onClick={() => setViewMode("all")}
+    className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+      viewMode === "all"
+        ? "border-green-700 bg-green-700 text-white"
+        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+    }`}
+  >
+    All
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setViewMode("unused")}
+    className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+      viewMode === "unused"
+        ? "bg-yellow-500 text-white"
+        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+    }`}
+  >
+    Unused
+  </button>
+</div>
       </div>
 
       {/* Loading */}
@@ -386,10 +478,108 @@ function Hadith() {
 
       {/* Table */}
       {!loading && (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
+  <>
+  <div className="md:hidden max-h-[650px] overflow-y-auto space-y-4 pr-1 scroll-area">
+
+  {filteredHadiths.map((hadith) => (
+    <div
+      key={hadith.id}
+      className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+    >
+
+      {/* Reference */}
+      <div className="border-b border-gray-100 pb-3">
+        <p className="text-xs font-semibold uppercase text-gray-500">
+          Reference
+        </p>
+
+        <div className="mt-2 flex items-center gap-2">
+          <Library size={18} className="text-green-700" />
+
+          <div>
+            <p className="font-semibold">
+              {hadith.collection}
+            </p>
+
+            <p className="text-sm text-gray-500">
+              Hadith {hadith.hadithNumber}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="border-b border-gray-100 py-3">
+        <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+          Content
+        </p>
+
+        <p className="text-sm leading-6">
+          {hadith.content}
+        </p>
+      </div>
+
+      {/* Topic */}
+      <div className="border-b border-gray-100 py-3">
+        <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+          Topic
+        </p>
+
+        <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+          {hadith.topic?.name || "Uncategorized"}
+        </span>
+      </div>
+
+      {/* Used In */}
+     <div className="border-b border-gray-100 py-3">
+        <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+          Used In
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          {hadith.usages.length > 0 ? (
+            hadith.usages.map((usage) => (
+              <span
+                key={usage.id}
+               className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
+              >
+                {usage.calendarMonth
+                  ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+                  : usage.calendarYear.year}
+              </span>
+            ))
+         ) : (
+  <StatusBadge show />
+)}
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex justify-end gap-2 pt-4">
+        <button
+          onClick={() => openEditModal(hadith)}
+          className="rounded-lg border border-gray-200 p-2 hover:bg-green-50 hover:text-green-700"
+        >
+          <Pencil size={18} />
+        </button>
+
+        <button
+          onClick={() => handleDelete(hadith.id)}
+        className="rounded-lg border border-gray-200 p-2 hover:bg-red-50 hover:text-red-600"
+        >
+          <Trash2 size={18} />
+        </button>
+      </div>
+
+    </div>
+  ))}
+
+</div>
+
+<div className="hidden md:block rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+  <div className="max-h-[400px] overflow-auto scroll-area">
             <table className="w-full text-left">
-              <thead className="border-b border-gray-200 bg-gray-50">
+             <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
                 <tr>
                   <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
                     Reference
@@ -447,7 +637,7 @@ function Hadith() {
 
                     {/* Topic */}
                     <td className="px-6 py-5">
-                      <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                      <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
                         {hadith.topic?.name ||
                           "Uncategorized"}
                       </span>
@@ -470,10 +660,8 @@ function Hadith() {
                             </span>
                           ))
                         ) : (
-                          <span className="text-sm text-gray-400">
-                            Not used
-                          </span>
-                        )}
+  <StatusBadge show />
+)}
                       </div>
                     </td>
 
@@ -484,7 +672,11 @@ function Hadith() {
                           onClick={() =>
                             openEditModal(hadith)
                           }
-                          className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700"
+                          className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Pencil size={17} />
                         </button>
@@ -493,7 +685,11 @@ function Hadith() {
                           onClick={() =>
                             handleDelete(hadith.id)
                           }
-                          className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Trash2 size={17} />
                         </button>
@@ -523,12 +719,45 @@ function Hadith() {
             </div>
           )}
         </div>
+            </>
       )}
 
       {/* Add / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4">
-          <div className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl">
+     {/* Add / Edit Modal */}
+<AnimatePresence>
+  {showModal && (
+    <motion.div
+      onClick={closeModal}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[2px] p-4"
+    >
+      <motion.div
+        initial={{
+          opacity: 0,
+          scale: 0.95,
+          y: 25,
+        }}
+        animate={{
+          opacity: 1,
+          scale: 1,
+          y: 0,
+        }}
+        exit={{
+          opacity: 0,
+          scale: 0.96,
+          y: 10,
+        }}
+        transition={{
+          type: "spring",
+          stiffness: 320,
+          damping: 28,
+        }}
+        onClick={(e) => e.stopPropagation()}
+        className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl"
+      >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
@@ -545,7 +774,11 @@ function Hadith() {
 
               <button
                 onClick={closeModal}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -691,7 +924,11 @@ function Hadith() {
                                     year
                                   )
                                 }
-                                className="text-xs font-medium text-green-700 hover:text-green-800"
+                                className="text-xs font-medium text-green-700 hover:text-green-800 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {allSelected
                                   ? "Clear All"
@@ -761,7 +998,11 @@ function Hadith() {
                   type="button"
                   disabled={saving}
                   onClick={closeModal}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -769,7 +1010,11 @@ function Hadith() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                 >
                   {saving && (
                     <Loader2
@@ -786,9 +1031,10 @@ function Hadith() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+            </motion.div>
+            </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

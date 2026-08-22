@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
   CalendarDays,
@@ -10,13 +11,15 @@ import {
   Eye,
   X,
   Loader2,
+  Search,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/calendar-years";
+const API_URL = `${import.meta.env.VITE_API_URL}/api/calendar-years`;
 
 function CalendarYears() {
   const [years, setYears] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
   const [newYear, setNewYear] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -41,6 +44,36 @@ function CalendarYears() {
   useEffect(() => {
     fetchYears();
   }, []);
+
+  useEffect(() => {
+    if (showModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "auto";
+    }
+
+    return () => {
+      document.body.style.overflow = "auto";
+    };
+  }, [showModal]);
+
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key === "Escape" && showModal && !saving) {
+        setShowModal(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEsc);
+
+    return () => {
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [showModal, saving]);
+
+  const filteredYears = years.filter((item) =>
+  String(item.year).includes(searchTerm.trim())
+);
 
   // Add Year
   const handleAddYear = async (e) => {
@@ -105,11 +138,33 @@ function CalendarYears() {
 
         <button
           onClick={() => setShowModal(true)}
-          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white transition hover:bg-green-800"
+          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white transition hover:bg-green-800 hover:scale-[1.02] cursor-pointer active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
         >
           <Plus size={18} />
           Add Year
         </button>
+      </div>
+
+      {/* Search */}
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="relative max-w-md">
+          <Search
+            size={19}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+
+          <input
+            type="text"
+            placeholder="Search topics..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-lg border border-gray-300 py-3 pl-11 pr-4 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+          />
+        </div>
       </div>
 
       {/* Loading */}
@@ -138,132 +193,205 @@ function CalendarYears() {
 
       {/* Years Grid */}
       {!loading && years.length > 0 && (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {years.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-50 text-green-700">
-                    <CalendarDays size={24} />
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Calendar Year</p>
-
-                    <h2 className="text-2xl font-bold text-gray-900">
-                      {item.year}
-                    </h2>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 size={18} />
-                </button>
-              </div>
-
-              {/* Stats */}
-              <div className="mt-6 grid grid-cols-2 gap-4">
-                <div className="rounded-lg bg-gray-50 p-4">
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <BookOpen size={17} />
-
-                    <span className="text-sm">Qur'an Verses</span>
-                  </div>
-
-                  <p className="mt-2 text-xl font-bold text-gray-900">
-                    {item._count?.quranUsages || 0}
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-gray-50 p-4">
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <Library size={17} />
-
-                    <span className="text-sm">Hadith</span>
-                  </div>
-
-                  <p className="mt-2 text-xl font-bold text-gray-900">
-                    {item._count?.hadithUsages || 0}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => navigate(`/calendar-years/${item.id}`)}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-700 transition hover:border-green-300 hover:bg-green-50 hover:text-green-700"
+        <div className="scroll-area h-[calc(100dvh-260px)] overflow-y-auto px-1 pt-2 pb-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 pb-2">
+            {filteredYears.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:border-green-300 hover:shadow-lg"
               >
-                <Eye size={17} />
-                View Year Details
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-50 text-green-700">
+                      <CalendarDays size={24} />
+                    </div>
 
-      {/* Add Year Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">
-                  Add Calendar Year
-                </h2>
+                    <div>
+                      <p className="text-sm text-gray-500">Calendar Year</p>
 
-                <p className="mt-1 text-sm text-gray-500">
-                  Create a new year for calendar content.
-                </p>
-              </div>
+                      <h2 className="text-2xl font-bold text-gray-900">
+                        {item.year}
+                      </h2>
+                    </div>
+                  </div>
 
-              <button
-                onClick={() => setShowModal(false)}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600 hover:scale-[1.02] active:scale-[0.98] cursor-pointer
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
 
-            <form onSubmit={handleAddYear} className="mt-6">
-              <label className="text-sm font-medium text-gray-700">Year</label>
+                {/* Stats */}
+                <div className="mt-6 grid grid-cols-2 gap-4">
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <div className="flex items-center gap-2 text-gray-500">
+                      <BookOpen size={17} />
 
-              <input
-                type="number"
-                placeholder="Example: 2026"
-                value={newYear}
-                onChange={(e) => setNewYear(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
-              />
+                      <span className="text-sm">Qur'an Verses</span>
+                    </div>
 
-              <div className="mt-6 flex justify-end gap-3">
+                    <p className="mt-2 text-xl font-bold text-gray-900">
+                      {item._count?.quranUsages || 0}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <div className="flex items-center gap-2 text-gray-500">
+                      <Library size={17} />
+
+                      <span className="text-sm">Hadith</span>
+                    </div>
+
+                    <p className="mt-2 text-xl font-bold text-gray-900">
+                      {item._count?.hadithUsages || 0}
+                    </p>
+                  </div>
+                </div>
+
                 <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  onClick={() => navigate(`/calendar-years/${item.id}`)}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-700 transition hover:border-green-300 hover:bg-green-50 hover:text-green-700 hover:scale-[1.02] active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
-                >
-                  {saving && <Loader2 size={16} className="animate-spin" />}
-
-                  {saving ? "Adding..." : "Add Year"}
+                  <Eye size={17} />
+                  View Year Details
                 </button>
               </div>
-            </form>
+            ))}
+            {filteredYears.length === 0 && (
+  <div className="col-span-full py-12 text-center">
+    <Search
+      size={40}
+      className="mx-auto text-gray-300"
+    />
+
+    <p className="mt-3 font-semibold text-gray-700">
+      No calendar year found
+    </p>
+
+    <p className="mt-1 text-sm text-gray-500">
+      Try searching for another year.
+    </p>
+  </div>
+)}
           </div>
         </div>
       )}
+
+      
+      {/* Add Year Modal */}
+      <AnimatePresence>
+        {showModal && (
+          <motion.div
+            onClick={() => !saving && setShowModal(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
+          >
+            <motion.div
+              initial={{
+                opacity: 0,
+                scale: 0.95,
+                y: 25,
+              }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+              }}
+              exit={{
+                opacity: 0,
+                scale: 0.96,
+                y: 10,
+              }}
+              transition={{
+                type: "spring",
+                stiffness: 320,
+                damping: 28,
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">
+                    Add Calendar Year
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Create a new year for calendar content.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setShowModal(false)}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:scale-[1.02] active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddYear} className="mt-6">
+                <label className="text-sm font-medium text-gray-700">
+                  Year
+                </label>
+
+                <input
+                  type="number"
+                  placeholder="Example: 2026"
+                  value={newYear}
+                  onChange={(e) => setNewYear(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                />
+
+                <div className="mt-6 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setShowModal(false)}
+                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 hover:scale-[1.02] active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60 hover:scale-[1.02] active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {saving && <Loader2 size={16} className="animate-spin" />}
+
+                    {saving ? "Adding..." : "Add Year"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

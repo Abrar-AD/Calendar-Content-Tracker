@@ -11,6 +11,8 @@ router.get("/", async (req, res) => {
       totalHadiths,
       totalTopics,
       totalCalendarYears,
+      totalUnusedQuranVerses,
+      totalUnusedHadiths,
       recentQuranVerses,
       recentHadiths,
     ] = await Promise.all([
@@ -18,6 +20,22 @@ router.get("/", async (req, res) => {
       prisma.hadith.count(),
       prisma.topic.count(),
       prisma.calendarYear.count(),
+
+      prisma.quranVerse.count({
+        where: {
+          usages: {
+            none: {},
+          },
+        },
+      }),
+
+      prisma.hadith.count({
+        where: {
+          usages: {
+            none: {},
+          },
+        },
+      }),
 
       // Recent Qur'an Verses
       prisma.quranVerse.findMany({
@@ -66,6 +84,8 @@ router.get("/", async (req, res) => {
         totalHadiths,
         totalTopics,
         totalCalendarYears,
+        totalUnusedQuranVerses,
+        totalUnusedHadiths,
       },
 
       recentQuranVerses,

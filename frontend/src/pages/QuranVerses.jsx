@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import StatusBadge from "../components/StatusBadge";
 import axios from "axios";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -11,9 +14,9 @@ import {
   Loader2,
 } from "lucide-react";
 
-const VERSES_API = "http://localhost:5000/api/quran-verses";
-const TOPICS_API = "http://localhost:5000/api/topics";
-const YEARS_API = "http://localhost:5000/api/calendar-years";
+const VERSES_API = `${import.meta.env.VITE_API_URL}/api/quran-verses`;
+const TOPICS_API = `${import.meta.env.VITE_API_URL}/api/topics`;
+const YEARS_API = `${import.meta.env.VITE_API_URL}/api/calendar-years`;
 
 const getEmptyForm = () => ({
   surahName: "",
@@ -37,6 +40,9 @@ function QuranVerses() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState("all");
+  const navigate = useNavigate();
 
   // Fetch all required data
   const fetchData = async () => {
@@ -65,26 +71,73 @@ function QuranVerses() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+  if (showModal) {
+    document.body.style.overflow = "hidden";
+  } else {
+    document.body.style.overflow = "auto";
+  }
+
+  return () => {
+    document.body.style.overflow = "auto";
+  };
+}, [showModal]);
+
+useEffect(() => {
+  const handleEsc = (e) => {
+    if (e.key === "Escape" && showModal && !saving) {
+      closeModal();
+    }
+  };
+
+  window.addEventListener("keydown", handleEsc);
+
+  return () => {
+    window.removeEventListener("keydown", handleEsc);
+  };
+}, [showModal, saving]);
+
+useEffect(() => {
+  if (!verses.length) return;
+
+  const editId = searchParams.get("edit");
+
+  if (!editId) return;
+
+  const verse = verses.find(
+    (item) => item.id === Number(editId)
+  );
+
+  if (verse) {
+    openEditModal(verse);
+
+    searchParams.delete("edit");
+    setSearchParams(searchParams);
+  }
+}, [verses]);
+
   // Search
   const filteredVerses = verses.filter((verse) => {
-    const search = searchTerm.toLowerCase();
+  const search = searchTerm.toLowerCase();
 
-    return (
-      verse.surahName.toLowerCase().includes(search) ||
-      `${verse.surahNumber}:${verse.ayahNumber}`.includes(search) ||
-      verse.content.toLowerCase().includes(search) ||
-      (verse.topic?.name || "")
-        .toLowerCase()
-        .includes(search) ||
-      verse.usages?.some(
-        (usage) =>
-          String(usage.calendarYear?.year || "").includes(search) ||
-          (usage.calendarMonth?.name || "")
-            .toLowerCase()
-            .includes(search)
-      )
+  const matchesSearch =
+    verse.surahName.toLowerCase().includes(search) ||
+    `${verse.surahNumber}:${verse.ayahNumber}`.includes(search) ||
+    verse.content.toLowerCase().includes(search) ||
+    (verse.topic?.name || "").toLowerCase().includes(search) ||
+    verse.usages?.some(
+      (usage) =>
+        String(usage.calendarYear?.year || "").includes(search) ||
+        (usage.calendarMonth?.name || "").toLowerCase().includes(search)
     );
-  });
+
+  const matchesView =
+    viewMode === "all"
+      ? true
+      : verse.usages?.length === 0;
+
+  return matchesSearch && matchesView;
+});
 
   // Open Add Modal
   const openAddModal = () => {
@@ -284,10 +337,18 @@ function QuranVerses() {
       }
 
       setShowModal(false);
-      setEditingVerse(null);
-      setForm(getEmptyForm());
+setEditingVerse(null);
+setForm(getEmptyForm());
 
-      await fetchData();
+const from = searchParams.get("from");
+
+if (from) {
+  navigate(from);
+  return;
+}
+
+await fetchData();
+
     } catch (error) {
       console.error("Failed to save verse:", error);
 
@@ -323,9 +384,10 @@ function QuranVerses() {
   };
 
   return (
-    <div className="space-y-8">
+   <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Fixed Header */}
+<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
             Qur'an Verses
@@ -339,7 +401,11 @@ function QuranVerses() {
 
         <button
           onClick={openAddModal}
-          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white hover:bg-green-800"
+          className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white hover:bg-green-800 hover:scale-[1.02] cursor-pointer active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
         >
           <Plus size={18} />
           Add Verse
@@ -364,10 +430,36 @@ function QuranVerses() {
             className="w-full rounded-lg border border-gray-300 py-3 pl-11 pr-4 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
           />
         </div>
+        <div className="mt-4 flex gap-2">
+  <button
+    type="button"
+    onClick={() => setViewMode("all")}
+    className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+      viewMode === "all"
+        ? "border-green-700 bg-green-700 text-white"
+        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+    }`}
+  >
+    All
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setViewMode("unused")}
+    className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+      viewMode === "unused"
+        ? "bg-yellow-500 text-white"
+        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+    }`}
+  >
+    Unused
+  </button>
+</div>
       </div>
 
       {/* Loading */}
-      {loading && (
+
+{loading && (
         <div className="flex items-center justify-center py-20">
           <Loader2
             size={32}
@@ -382,10 +474,109 @@ function QuranVerses() {
 
       {/* Table */}
       {!loading && (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="border-b border-gray-200 bg-gray-50">
+  <>
+
+<div className="md:hidden max-h-[650px] overflow-y-auto space-y-4 pr-1 scroll-area">
+
+  {filteredVerses.map((verse) => (
+    <div
+      key={verse.id}
+      className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+    >
+      {/* Mobile layout yaha */}
+  {/* Reference */}
+  <div className="border-b border-gray-100 pb-3">
+    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+      Reference
+    </p>
+
+    <div className="mt-2 flex items-center gap-2">
+      <BookOpen size={18} className="text-green-700" />
+
+      <div>
+        <p className="font-semibold text-gray-900">
+          {verse.surahNumber}:{verse.ayahNumber}
+        </p>
+
+        <p className="text-sm text-gray-500">
+          {verse.surahName}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  {/* Content */}
+  <div className="border-b border-gray-100 py-3">
+    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+      Content
+    </p>
+
+    <p className="text-sm leading-6 text-gray-700">
+      {verse.content}
+    </p>
+  </div>
+
+  {/* Topic */}
+  <div className="border-b border-gray-100 py-3">
+    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+      Topic
+    </p>
+
+    <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+      {verse.topic?.name || "Uncategorized"}
+    </span>
+  </div>
+
+  {/* Used In */}
+  <div className="border-b border-gray-100 py-3">
+    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+      Used In
+    </p>
+
+   <div className="flex flex-wrap gap-2">
+  {verse.usages.length > 0 ? (
+    verse.usages.map((usage) => (
+      <span
+        key={usage.id}
+        className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
+      >
+        {usage.calendarMonth
+          ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+          : usage.calendarYear.year}
+      </span>
+    ))
+  ) : (
+    <StatusBadge show />
+  )}
+</div>
+  </div>
+
+  {/* Actions */}
+  <div className="flex justify-end gap-2 pt-3">
+    <button
+      onClick={() => openEditModal(verse)}
+      className="rounded-lg border border-gray-200 p-2 hover:bg-green-50 hover:text-green-700"
+    >
+      <Pencil size={18} />
+    </button>
+
+    <button
+      onClick={() => handleDelete(verse.id)}
+      className="rounded-lg border border-gray-200 p-2 hover:bg-red-50 hover:text-red-600"
+    >
+      <Trash2 size={18} />
+    </button>
+  </div>
+    </div>
+  ))}
+
+</div>
+
+    {/* Desktop Table */}
+    <div className="hidden md:block rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+  <div className="max-h-[400px] overflow-auto scroll-area">
+    <table className="w-full text-left">
+              <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
                 <tr>
                   <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
                     Reference
@@ -416,7 +607,7 @@ function QuranVerses() {
                     className="hover:bg-gray-50"
                   >
                     {/* Reference */}
-                    <td className="whitespace-nowrap px-6 py-5">
+                    <td className="px-6 py-5">
                       <div className="flex items-center gap-3">
                         <div className="rounded-lg bg-green-50 p-2 text-green-700">
                           <BookOpen size={18} />
@@ -452,26 +643,24 @@ function QuranVerses() {
 
                     {/* Year + Month */}
                     <td className="px-6 py-5">
-                      <div className="flex flex-wrap gap-2">
-                        {verse.usages.length > 0 ? (
-                          verse.usages.map((usage) => (
-                            <span
-                              key={usage.id}
-                              className="flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
-                            >
-                              <CalendarDays size={12} />
+                    <div className="flex flex-wrap gap-2">
+  {verse.usages.length > 0 ? (
+    verse.usages.map((usage) => (
+      <span
+        key={usage.id}
+        className="flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
+      >
+        <CalendarDays size={12} />
 
-                              {usage.calendarMonth
-                                ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
-                                : usage.calendarYear.year}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-sm text-gray-400">
-                            Not used
-                          </span>
-                        )}
-                      </div>
+        {usage.calendarMonth
+          ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+          : usage.calendarYear.year}
+      </span>
+    ))
+  ) : (
+    <StatusBadge show />
+  )}
+</div>
                     </td>
 
                     {/* Actions */}
@@ -481,7 +670,11 @@ function QuranVerses() {
                           onClick={() =>
                             openEditModal(verse)
                           }
-                          className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700"
+                          className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Pencil size={17} />
                         </button>
@@ -490,7 +683,11 @@ function QuranVerses() {
                           onClick={() =>
                             handleDelete(verse.id)
                           }
-                          className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Trash2 size={17} />
                         </button>
@@ -519,12 +716,44 @@ function QuranVerses() {
             </div>
           )}
         </div>
-      )}
+  </>
+)}
 
       {/* Add / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4">
-          <div className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl">
+     <AnimatePresence>
+  {showModal && (
+    <motion.div
+    onClick={closeModal}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[2px] p-4"
+    >
+          <motion.div
+  initial={{
+    opacity: 0,
+    scale: 0.95,
+    y: 25,
+  }}
+  animate={{
+    opacity: 1,
+    scale: 1,
+    y: 0,
+  }}
+  exit={{
+    opacity: 0,
+    scale: 0.96,
+    y: 10,
+  }}
+ transition={{
+  type: "spring",
+  stiffness: 320,
+  damping: 28,
+}}
+  onClick={(e)=>e.stopPropagation()}
+  className="mx-auto my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl"
+>
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
@@ -537,11 +766,14 @@ function QuranVerses() {
                   Enter verse information and select the
                   months in which it was used.
                 </p>
-              </div>
-
+</div>
               <button
                 onClick={closeModal}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -703,13 +935,18 @@ function QuranVerses() {
                                     year
                                   )
                                 }
-                                className="text-xs font-medium text-green-700 hover:text-green-800"
+                                className="text-xs font-medium text-green-700 hover:text-green-800 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {allSelected
                                   ? "Clear All"
                                   : "Select All"}
                               </button>
                             )}
+
                           </div>
 
                           {months.length > 0 ? (
@@ -773,7 +1010,11 @@ function QuranVerses() {
                   type="button"
                   disabled={saving}
                   onClick={closeModal}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -781,7 +1022,11 @@ function QuranVerses() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50 active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer"
                 >
                   {saving && (
                     <Loader2
@@ -798,10 +1043,11 @@ function QuranVerses() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-    </div>
+            </motion.div>
+</motion.div>
+)}
+</AnimatePresence>
+</div>
   );
 }
 

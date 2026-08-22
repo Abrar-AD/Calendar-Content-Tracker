@@ -88,14 +88,56 @@ const getCalendarUsage = async (
     };
   }
 
-  const monthName =
-    String(monthValue).trim().toLowerCase();
+ const rawMonthName = String(monthValue)
+  .trim()
+  .toLowerCase();
 
-  const calendarMonth =
-    calendarYear.months.find(
-      (month) =>
-        month.name.toLowerCase() === monthName
-    );
+const monthAliases = {
+  jan: "january",
+  january: "january",
+
+  feb: "february",
+  february: "february",
+
+  mar: "march",
+  march: "march",
+
+  apr: "april",
+  april: "april",
+
+  may: "may",
+
+  jun: "june",
+  june: "june",
+
+  jul: "july",
+  july: "july",
+
+  aug: "august",
+  august: "august",
+
+  sep: "september",
+  sept: "september",
+  september: "september",
+
+  oct: "october",
+  october: "october",
+
+  nov: "november",
+  november: "november",
+
+  dec: "december",
+  december: "december",
+};
+
+const monthName =
+  monthAliases[rawMonthName] || rawMonthName;
+
+const calendarMonth =
+  calendarYear.months.find(
+    (month) =>
+      month.name.toLowerCase() === monthName
+  );
 
   if (!calendarMonth) {
     throw new Error(

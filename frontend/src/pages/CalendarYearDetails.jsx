@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -17,15 +17,39 @@ function CalendarYearDetails() {
   const [yearData, setYearData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMonthId, setSelectedMonthId] = useState(null);
+  const contentSectionRef = useRef(null);
+  const hasInitializedMonth = useRef(false);
+
+  useEffect(() => {
+  if (!selectedMonthId) return;
+
+  // First month selection on initial page load par scroll nahi karna
+  if (!hasInitializedMonth.current) {
+    hasInitializedMonth.current = true;
+    return;
+  }
+
+  // Desktop par auto-scroll nahi karna
+  if (window.innerWidth >= 768) return;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      contentSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  });
+}, [selectedMonthId]);
 
   useEffect(() => {
     const fetchYearDetails = async () => {
       try {
         setLoading(true);
 
-        const response = await axios.get(
-          `http://localhost:5000/api/calendar-years/${id}`
-        );
+       const response = await axios.get(
+  `${import.meta.env.VITE_API_URL}/api/calendar-years/${id}`
+);
 
         setYearData(response.data);
 
@@ -121,11 +145,16 @@ function CalendarYearDetails() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-8">
       {/* Back Button */}
       <button
         onClick={() => navigate("/calendar-years")}
-        className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-green-700"
+        className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-green-700 hover:scale-[1.02] cursor-pointer
+active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed"
       >
         <ArrowLeft size={18} />
         Back to Calendar Years
@@ -208,15 +237,20 @@ function CalendarYearDetails() {
               Number(month.id);
 
             return (
-              <button
+              <button 
                 key={month.id}
                 onClick={() =>
                   setSelectedMonthId(month.id)
                 }
-                className={`rounded-xl border p-3 text-left transition ${
+                className={`rounded-xl border p-3 text-left transition hover:scale-[1.02]
+active:scale-[0.98]
+transition-all
+duration-200
+disabled:opacity-50
+disabled:cursor-not-allowed cursor-pointer ${
                   isSelected
                     ? "border-green-600 bg-green-50 ring-1 ring-green-600"
-                    : "border-gray-200 bg-white hover:border-green-300 hover:bg-green-50/50"
+                    : "border-gray-200 bg-white hover:border-green-300 hover:bg-green-50/50 "
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -249,7 +283,10 @@ function CalendarYearDetails() {
 
       {/* Selected Month Header */}
       {selectedMonth && (
-        <div className="flex items-center gap-3">
+  <div
+    ref={contentSectionRef}
+    className="flex items-center gap-3 scroll-mt-4"
+  >
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-green-700">
             <CalendarDays size={20} />
           </div>
