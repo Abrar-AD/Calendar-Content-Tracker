@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../utils/api";
 
 import {
-  Settings as SettingsIcon,
   Database,
   Info,
   Monitor,
@@ -19,18 +18,17 @@ import {
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || "1.0.0";
 
-const DASHBOARD_API = `${import.meta.env.VITE_API_URL}/api/dashboard`;
+const DASHBOARD_API = "/api/dashboard";
 
 function Settings() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [theme, setTheme] = useState("light");
 
   const fetchDashboard = async () => {
     try {
       setLoading(true);
 
-      const response = await axios.get(DASHBOARD_API);
+      const response = await api.get(DASHBOARD_API);
 
       setData(response.data);
     } catch (error) {
@@ -40,24 +38,8 @@ function Settings() {
     }
   };
 
-  const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-
-    setTheme(newTheme);
-
-    localStorage.setItem("theme", newTheme);
-
-    document.documentElement.classList.toggle("dark", newTheme === "dark");
-  };
-
   useEffect(() => {
     fetchDashboard();
-
-    const savedTheme = localStorage.getItem("theme") || "light";
-
-    setTheme(savedTheme);
-
-    document.documentElement.classList.toggle("dark", savedTheme === "dark");
   }, []);
 
   if (loading) {
@@ -95,7 +77,7 @@ function Settings() {
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-lg border border-gray-200 p-4">
             <p className="text-xs uppercase text-gray-400">Application</p>
             <p className="mt-2 font-semibold">Islamic Content Tracking App</p>
@@ -111,33 +93,6 @@ function Settings() {
             <div className="mt-2 flex items-center gap-2">
               <Monitor size={16} />
               <span className="font-semibold">Development</span>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-gray-200 p-4">
-            <p className="text-xs uppercase text-gray-400">Theme</p>
-
-            <div className="mt-3 flex items-center justify-between">
-              <span className="font-semibold">
-                {theme === "dark" ? "Dark" : "Light"}
-              </span>
-
-              <button
-                onClick={toggleTheme}
-                className={` cursor-pointer relative h-7 w-14 rounded-full transition-colors duration-300 active:scale-[0.98]
-transition-all
-duration-200
-disabled:opacity-50
-disabled:cursor-not-allowed ${
-                  theme === "dark" ? "bg-green-600" : "bg-gray-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all duration-300 ${
-                    theme === "dark" ? "left-8" : "left-1"
-                  }`}
-                />
-              </button>
             </div>
           </div>
         </div>
@@ -220,7 +175,9 @@ disabled:cursor-not-allowed ${
           </div>
 
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Technology & Development</h2>
+            <h2 className="text-lg font-bold text-gray-900">
+              Technology & Development
+            </h2>
             <p className="mt-1 text-sm text-gray-500">
               Technology stack and application development details.
             </p>

@@ -27,10 +27,7 @@ router.get("/", async (req, res) => {
       quranWhere = {
         OR: [
           {
-            AND: [
-              { surahNumber },
-              { ayahNumber },
-            ],
+            AND: [{ surahNumber }, { ayahNumber }],
           },
           {
             surahName: {
@@ -157,8 +154,7 @@ router.get("/", async (req, res) => {
 
     res.json({
       query,
-      totalResults:
-        quranVerses.length + hadiths.length,
+      totalResults: quranVerses.length + hadiths.length,
 
       quranVerses,
       hadiths,

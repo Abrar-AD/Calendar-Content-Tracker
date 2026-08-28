@@ -1,4 +1,4 @@
- // ==========================================
+// ==========================================
 // QUR'AN SURAH NAME MAP
 // ==========================================
 
@@ -134,45 +134,23 @@ const HADITH_COLLECTION_NAMES = [
   },
   {
     name: "Sunan Abu Dawood",
-    keywords: [
-      "sunan abu dawood",
-      "abu dawood",
-      "abu dawud",
-      "abudawood",
-    ],
+    keywords: ["sunan abu dawood", "abu dawood", "abu dawud", "abudawood"],
   },
   {
     name: "Jami at-Tirmidhi",
-    keywords: [
-      "jami at-tirmidhi",
-      "jami tirmidhi",
-      "tirmidhi",
-      "tirmizi",
-    ],
+    keywords: ["jami at-tirmidhi", "jami tirmidhi", "tirmidhi", "tirmizi"],
   },
   {
     name: "Sunan an-Nasa'i",
-    keywords: [
-      "sunan an-nasai",
-      "sunan nasai",
-      "nasai",
-      "nasa'i",
-    ],
+    keywords: ["sunan an-nasai", "sunan nasai", "nasai", "nasa'i"],
   },
   {
     name: "Sunan Ibn Majah",
-    keywords: [
-      "sunan ibn majah",
-      "ibn majah",
-      "ibn maja",
-    ],
+    keywords: ["sunan ibn majah", "ibn majah", "ibn maja"],
   },
   {
     name: "Mishkat al-Masabih",
-    keywords: [
-      "mishkat al-masabih",
-      "mishkat",
-    ],
+    keywords: ["mishkat al-masabih", "mishkat"],
   },
   {
     name: "Riyad as-Salihin",
@@ -185,11 +163,7 @@ const HADITH_COLLECTION_NAMES = [
   },
   {
     name: "Musnad Ahmad",
-    keywords: [
-      "musnad ahmad",
-      "musnad ahmed",
-      "ahmad",
-    ],
+    keywords: ["musnad ahmad", "musnad ahmed", "ahmad"],
   },
 ];
 
@@ -228,46 +202,36 @@ const cleanOCRText = (text) => {
 // ==========================================
 
 const detectQuranReference = (text) => {
-
   const normalizeDigits = (value) => {
-  return value
-    .replace(/[૦-૯]/g, (digit) =>
-      String("૦૧૨૩૪૫૬૭૮૯".indexOf(digit))
-    )
-    .replace(/[٠-٩]/g, (digit) =>
-      String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))
-    )
-    .replace(/[۰-۹]/g, (digit) =>
-      String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))
-    )
-    .replace(/[०-९]/g, (digit) =>
-      String("०१२३४५६७८९".indexOf(digit))
-    );
-};
+    return value
+      .replace(/[૦-૯]/g, (digit) => String("૦૧૨૩૪૫૬૭૮૯".indexOf(digit)))
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[०-९]/g, (digit) => String("०१२३४५६७८९".indexOf(digit)));
+  };
 
-const normalizedText = normalizeDigits(text);
+  const normalizedText = normalizeDigits(String(text || ""));
 
   const patterns = [
-
     // OCR format: Quran (01. 03 01. 159)
- /(?:quran|qur'an|kur'an|કુરઆન|કુઆન).*?0*1\s*[.,]\s*0*(\d{1,3}).*?0*1\s*[.,]\s*0*(\d{1,3})/i,
+    /(?:quran|qur'an|kur'an|કુરઆન|કુઆન).*?0*1\s*[.,]\s*0*(\d{1,3}).*?0*1\s*[.,]\s*0*(\d{1,3})/i,
 
-  // Standard: 3:159 / 3-159 / 3/159
-  /\b(\d{1,3})\s*[:\-\/]\s*(\d{1,3})\b/,
+    // Standard: 3:159 / 3-159 / 3/159
+    /\b(\d{1,3})\s*[:\-\/]\s*(\d{1,3})\b/,
 
-  // OCR may convert separators to dots
-  /\b(\d{1,3})\s*[,.]\s*(\d{1,3})\b/,
+    // OCR may convert separators to dots
+    /\b(\d{1,3})\s*[,.]\s*(\d{1,3})\b/,
 
-  // Surah 3 Ayah 159
-  /(?:surah|سورۃ|سورة)\s*(\d{1,3}).*?(?:ayah|آیت|آية)\s*(\d{1,3})/i,
+    // Surah 3 Ayah 159
+    /(?:surah|سورۃ|سورة)\s*(\d{1,3}).*?(?:ayah|آیت|آية)\s*(\d{1,3})/i,
 
-  // OCR form: Ch. 03 ... 159
-  /(?:ch\.?|chapter)\s*0*(\d{1,3}).*?(?:vol\.?|volume|v\.?)\s*0*(\d{1,3})/i,
+    // OCR form: Ch. 03 ... 159
+    /(?:ch\.?|chapter)\s*0*(\d{1,3}).*?(?:vol\.?|volume|v\.?)\s*0*(\d{1,3})/i,
 
-  // OCR may completely damage Ch/Vol but preserve
-  // the two important numbers after Quran/Kuran
-  /(?:quran|qur'an|kur'an|કુરઆન|કુઆન).*?(\d{1,3}).*?(\d{1,3})/i,
-];
+    // OCR may completely damage Ch/Vol but preserve
+    // the two important numbers after Quran/Kuran
+    /(?:quran|qur'an|kur'an|કુરઆન|કુઆન).*?(\d{1,3}).*?(\d{1,3})/i,
+  ];
 
   for (const pattern of patterns) {
     const match = normalizedText.match(pattern);
@@ -276,11 +240,7 @@ const normalizedText = normalizeDigits(text);
       const surahNumber = Number(match[1]);
       const ayahNumber = Number(match[2]);
 
-      if (
-        surahNumber >= 1 &&
-        surahNumber <= 114 &&
-        ayahNumber >= 1
-      ) {
+      if (surahNumber >= 1 && surahNumber <= 114 && ayahNumber >= 1) {
         return {
           surahNumber: String(surahNumber),
           ayahNumber: String(ayahNumber),
@@ -300,7 +260,7 @@ const normalizedText = normalizeDigits(text);
 // ==========================================
 
 const detectHadithReference = (text) => {
-  const normalizedText = text.trim();
+  const normalizedText = String(text || "").trim();
 
   // ==========================================
   // NORMALIZE OCR DIGITS
@@ -312,18 +272,10 @@ const detectHadithReference = (text) => {
 
   const normalizeDigits = (value) => {
     return value
-      .replace(/[૦-૯]/g, (digit) =>
-        String("૦૧૨૩૪૫૬૭૮૯".indexOf(digit))
-      )
-      .replace(/[٠-٩]/g, (digit) =>
-        String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))
-      )
-      .replace(/[۰-۹]/g, (digit) =>
-        String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))
-      )
-      .replace(/[०-९]/g, (digit) =>
-        String("०१२३४५६७८९".indexOf(digit))
-      );
+      .replace(/[૦-૯]/g, (digit) => String("૦૧૨૩૪૫૬૭૮૯".indexOf(digit)))
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[०-९]/g, (digit) => String("०१२३४५६७८९".indexOf(digit)));
   };
 
   const textWithNormalizedDigits = normalizeDigits(normalizedText);
@@ -337,7 +289,7 @@ const detectHadithReference = (text) => {
 
   for (const item of HADITH_COLLECTION_NAMES) {
     const found = item.keywords.some((keyword) =>
-      lowerText.includes(keyword.toLowerCase())
+      lowerText.includes(keyword.toLowerCase()),
     );
 
     if (found) {
@@ -354,20 +306,11 @@ const detectHadithReference = (text) => {
     // Hadith 1234
     /(?:hadith|hadees|hadeeth|حديث|हदीस)\s*(?:no\.?|number|num|#|نمبر|رقم)?\s*[:\-]?\s*(\d{1,6})/i,
 
-    // Hadith No. 1234
-    /(?:hadith|hadees|hadeeth)\s*(?:no\.?|number|num)\s*[:\-]?\s*(\d{1,6})/i,
-
-    // No. 1234 / Number 1234 / #1234
-    /(?:no\.?|number|num|#|نمبر|رقم)\s*[:\-]?\s*(\d{1,6})/i,
-
     // Collection name followed by number
     /(?:bukhari|muslim|dawood|dawud|tirmidhi|tirmizi|nasai|nasa'i|ibn\s*majah|mishkat|salihin|ahmad)\s*[:#,\-]?\s*(\d{1,6})/i,
 
     // Number at the beginning of a line
     /(?:^|\n|\r)\s*(\d{1,6})\s*(?:$|\n|\r)/,
-
-    // #1234
-    /#\s*(\d{1,6})/,
   ];
 
   let hadithNumber = "";
@@ -390,9 +333,7 @@ const detectHadithReference = (text) => {
   // ==========================================
 
   if (!hadithNumber) {
-    const allNumbers = [
-      ...textWithNormalizedDigits.matchAll(/\b\d{1,6}\b/g),
-    ];
+    const allNumbers = [...textWithNormalizedDigits.matchAll(/\b\d{1,6}\b/g)];
 
     if (allNumbers.length === 1) {
       hadithNumber = allNumbers[0][0];

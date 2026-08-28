@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import axios from "axios";
+import api from "../utils/api";
+import AlertModal from "../components/AlertModal";
 import {
   ArrowLeft,
   CalendarDays,
@@ -20,53 +21,57 @@ function CalendarYearDetails() {
   const contentSectionRef = useRef(null);
   const hasInitializedMonth = useRef(false);
 
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
+
   useEffect(() => {
-  if (!selectedMonthId) return;
+    if (!selectedMonthId) return;
 
-  // First month selection on initial page load par scroll nahi karna
-  if (!hasInitializedMonth.current) {
-    hasInitializedMonth.current = true;
-    return;
-  }
+    // First month selection on initial page load par scroll nahi karna
+    if (!hasInitializedMonth.current) {
+      hasInitializedMonth.current = true;
+      return;
+    }
 
-  // Desktop par auto-scroll nahi karna
-  if (window.innerWidth >= 768) return;
+    // Desktop par auto-scroll nahi karna
+    if (window.innerWidth >= 768) return;
 
-  requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      contentSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      requestAnimationFrame(() => {
+        contentSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       });
     });
-  });
-}, [selectedMonthId]);
+  }, [selectedMonthId]);
 
   useEffect(() => {
     const fetchYearDetails = async () => {
       try {
         setLoading(true);
 
-       const response = await axios.get(
-  `${import.meta.env.VITE_API_URL}/api/calendar-years/${id}`
-);
+        const response = await api.get(`/api/calendar-years/${id}`);
 
         setYearData(response.data);
 
         // Automatically select first month
-        if (
-          response.data.months &&
-          response.data.months.length > 0
-        ) {
+        if (response.data.months && response.data.months.length > 0) {
           setSelectedMonthId(response.data.months[0].id);
         }
       } catch (error) {
-        console.error(
-          "Failed to load year details:",
-          error
-        );
+        console.error("Failed to load year details:", error);
 
-        alert("Failed to load calendar year details.");
+        setAlertModal({
+          isOpen: true,
+          title: "Failed to Load",
+          message: "Failed to load calendar year details.",
+          type: "error",
+        });
       } finally {
         setLoading(false);
       }
@@ -78,63 +83,62 @@ function CalendarYearDetails() {
   if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2
-          size={34}
-          className="animate-spin text-green-700"
-        />
+        <Loader2 size={34} className="animate-spin text-green-700" />
 
-        <span className="ml-3 text-gray-500">
-          Loading calendar year...
-        </span>
+        <span className="ml-3 text-gray-500">Loading calendar year...</span>
       </div>
     );
   }
 
   if (!yearData) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-        <p className="text-gray-500">
-          Calendar year not found.
-        </p>
-      </div>
+      <>
+        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+          <p className="text-gray-500">Calendar year not found.</p>
+        </div>
+
+        <AlertModal
+          isOpen={alertModal.isOpen}
+          onClose={() =>
+            setAlertModal((prev) => ({
+              ...prev,
+              isOpen: false,
+            }))
+          }
+          title={alertModal.title}
+          message={alertModal.message}
+          type={alertModal.type}
+        />
+      </>
     );
   }
 
   const selectedMonth = yearData.months?.find(
-    (month) =>
-      Number(month.id) === Number(selectedMonthId)
+    (month) => Number(month.id) === Number(selectedMonthId),
   );
 
   // Qur'an usages for selected month
   const monthQuranUsages =
     yearData.quranUsages?.filter(
-      (usage) =>
-        Number(usage.calendarMonthId) ===
-        Number(selectedMonthId)
+      (usage) => Number(usage.calendarMonthId) === Number(selectedMonthId),
     ) || [];
 
   // Hadith usages for selected month
   const monthHadithUsages =
     yearData.hadithUsages?.filter(
-      (usage) =>
-        Number(usage.calendarMonthId) ===
-        Number(selectedMonthId)
+      (usage) => Number(usage.calendarMonthId) === Number(selectedMonthId),
     ) || [];
 
   // Count content for each month
   const getMonthCounts = (monthId) => {
     const quranCount =
       yearData.quranUsages?.filter(
-        (usage) =>
-          Number(usage.calendarMonthId) ===
-          Number(monthId)
+        (usage) => Number(usage.calendarMonthId) === Number(monthId),
       ).length || 0;
 
     const hadithCount =
       yearData.hadithUsages?.filter(
-        (usage) =>
-          Number(usage.calendarMonthId) ===
-          Number(monthId)
+        (usage) => Number(usage.calendarMonthId) === Number(monthId),
       ).length || 0;
 
     return {
@@ -168,9 +172,7 @@ disabled:cursor-not-allowed"
           </div>
 
           <div>
-            <p className="text-sm text-gray-500">
-              Calendar Year
-            </p>
+            <p className="text-sm text-gray-500">Calendar Year</p>
 
             <h1 className="text-3xl font-bold text-gray-900">
               {yearData.year}
@@ -218,13 +220,10 @@ disabled:cursor-not-allowed"
       {/* Month Selection */}
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-gray-900">
-            Select Month
-          </h2>
+          <h2 className="text-lg font-bold text-gray-900">Select Month</h2>
 
           <p className="mt-1 text-sm text-gray-500">
-            Select a month to view its Qur'an verses and
-            Hadith.
+            Select a month to view its Qur'an verses and Hadith.
           </p>
         </div>
 
@@ -232,16 +231,12 @@ disabled:cursor-not-allowed"
           {yearData.months?.map((month) => {
             const counts = getMonthCounts(month.id);
 
-            const isSelected =
-              Number(selectedMonthId) ===
-              Number(month.id);
+            const isSelected = Number(selectedMonthId) === Number(month.id);
 
             return (
-              <button 
+              <button
                 key={month.id}
-                onClick={() =>
-                  setSelectedMonthId(month.id)
-                }
+                onClick={() => setSelectedMonthId(month.id)}
                 className={`rounded-xl border p-3 text-left transition hover:scale-[1.02]
 active:scale-[0.98]
 transition-all
@@ -256,9 +251,7 @@ disabled:cursor-not-allowed cursor-pointer ${
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`text-sm font-semibold ${
-                      isSelected
-                        ? "text-green-800"
-                        : "text-gray-800"
+                      isSelected ? "text-green-800" : "text-gray-800"
                     }`}
                   >
                     {month.name}
@@ -272,8 +265,7 @@ disabled:cursor-not-allowed cursor-pointer ${
                 </div>
 
                 <p className="mt-2 text-xs text-gray-500">
-                  {counts.quranCount} Qur'an ·{" "}
-                  {counts.hadithCount} Hadith
+                  {counts.quranCount} Qur'an · {counts.hadithCount} Hadith
                 </p>
               </button>
             );
@@ -283,18 +275,16 @@ disabled:cursor-not-allowed cursor-pointer ${
 
       {/* Selected Month Header */}
       {selectedMonth && (
-  <div
-    ref={contentSectionRef}
-    className="flex items-center gap-3 scroll-mt-4"
-  >
+        <div
+          ref={contentSectionRef}
+          className="flex items-center gap-3 scroll-mt-4"
+        >
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-green-700">
             <CalendarDays size={20} />
           </div>
 
           <div>
-            <p className="text-sm text-gray-500">
-              Viewing content for
-            </p>
+            <p className="text-sm text-gray-500">Viewing content for</p>
 
             <h2 className="text-2xl font-bold text-gray-900">
               {selectedMonth.name} {yearData.year}
@@ -306,14 +296,9 @@ disabled:cursor-not-allowed cursor-pointer ${
       {/* Qur'an Verses */}
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <BookOpen
-            size={21}
-            className="text-green-700"
-          />
+          <BookOpen size={21} className="text-green-700" />
 
-          <h2 className="text-xl font-bold text-gray-900">
-            Qur'an Verses
-          </h2>
+          <h2 className="text-xl font-bold text-gray-900">Qur'an Verses</h2>
 
           <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
             {monthQuranUsages.length}
@@ -337,8 +322,7 @@ disabled:cursor-not-allowed cursor-pointer ${
                       </h3>
 
                       <p className="mt-1 text-sm font-medium text-green-700">
-                        Qur'an {verse.surahNumber}:
-                        {verse.ayahNumber}
+                        Qur'an {verse.surahNumber}:{verse.ayahNumber}
                       </p>
                     </div>
 
@@ -361,14 +345,10 @@ disabled:cursor-not-allowed cursor-pointer ${
           </div>
         ) : (
           <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-            <BookOpen
-              size={32}
-              className="mx-auto text-gray-300"
-            />
+            <BookOpen size={32} className="mx-auto text-gray-300" />
 
             <p className="mt-3 text-sm text-gray-400">
-              No Qur'an verses used in{" "}
-              {selectedMonth?.name || "this month"}{" "}
+              No Qur'an verses used in {selectedMonth?.name || "this month"}{" "}
               {yearData.year}.
             </p>
           </div>
@@ -378,14 +358,9 @@ disabled:cursor-not-allowed cursor-pointer ${
       {/* Hadith */}
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <Library
-            size={21}
-            className="text-green-700"
-          />
+          <Library size={21} className="text-green-700" />
 
-          <h2 className="text-xl font-bold text-gray-900">
-            Hadith
-          </h2>
+          <h2 className="text-xl font-bold text-gray-900">Hadith</h2>
 
           <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
             {monthHadithUsages.length}
@@ -432,19 +407,28 @@ disabled:cursor-not-allowed cursor-pointer ${
           </div>
         ) : (
           <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-            <Library
-              size={32}
-              className="mx-auto text-gray-300"
-            />
+            <Library size={32} className="mx-auto text-gray-300" />
 
             <p className="mt-3 text-sm text-gray-400">
-              No Hadith used in{" "}
-              {selectedMonth?.name || "this month"}{" "}
+              No Hadith used in {selectedMonth?.name || "this month"}{" "}
               {yearData.year}.
             </p>
           </div>
         )}
       </div>
+
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

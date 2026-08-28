@@ -35,17 +35,18 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
-
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid topic ID",
+      });
+    }
     const topic = await prisma.topic.findUnique({
       where: {
         id,
       },
       include: {
         quranVerses: {
-          orderBy: [
-            { surahNumber: "asc" },
-            { ayahNumber: "asc" },
-          ],
+          orderBy: [{ surahNumber: "asc" }, { ayahNumber: "asc" }],
           include: {
             usages: {
               include: {
@@ -69,10 +70,7 @@ router.get("/:id", async (req, res) => {
         },
 
         hadiths: {
-          orderBy: [
-            { collection: "asc" },
-            { hadithNumber: "asc" },
-          ],
+          orderBy: [{ collection: "asc" }, { hadithNumber: "asc" }],
           include: {
             usages: {
               include: {
@@ -125,11 +123,11 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const existingTopic = await prisma.topic.findUnique({
-      where: {
-        name: name.trim(),
-      },
-    });
+   const existingTopic = await prisma.topic.findFirst({
+  where: {
+    name: name.trim(),
+  },
+});
 
     if (existingTopic) {
       return res.status(409).json({
@@ -159,6 +157,11 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid topic ID",
+      });
+    }
     const { name, description } = req.body;
 
     if (!name || !name.trim()) {
@@ -192,6 +195,11 @@ router.put("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid topic ID",
+      });
+    }
 
     await prisma.topic.delete({
       where: {

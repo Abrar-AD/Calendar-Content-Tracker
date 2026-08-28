@@ -1,5 +1,6 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
+import api from "../utils/api";
 import {
   LayoutDashboard,
   Search,
@@ -8,8 +9,8 @@ import {
   BookOpen,
   Library,
   Database,
-  Settings,
   Info,
+  LogOut,
 } from "lucide-react";
 
 const menuItems = [
@@ -24,6 +25,19 @@ const menuItems = [
 ];
 
 function Sidebar({ isOpen, onClose }) {
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/api/auth/logout");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      onClose();
+      navigate("/login", { replace: true });
+    }
+  };
+
   return (
     <>
       {isOpen && (
@@ -38,26 +52,24 @@ function Sidebar({ isOpen, onClose }) {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
-       <div className="relative border-b border-gray-200 bg-gradient-to-r from-green-50 to-white px-4 py-4">
+        <div className="relative border-b border-gray-200 bg-gradient-to-r from-green-50 to-white px-4 py-4">
+          {/* Mobile Close Button */}
+          <button
+            onClick={onClose}
+            className="absolute right-3 top-3 rounded-xl p-2 transition hover:bg-green-100 hover:text-green-700 lg:hidden"
+          >
+            <X size={20} />
+          </button>
 
-  {/* Mobile Close Button */}
-  <button
-    onClick={onClose}
-    className="absolute right-3 top-3 rounded-xl p-2 transition hover:bg-green-100 hover:text-green-700 lg:hidden"
-  >
-    <X size={20} />
-  </button>
-
-  <div className="flex flex-col items-center">
-    <img
-      src="/IRECCalender.png"
-      alt="IREC"
-      className="h-30 cursor-pointer w-auto object-contain select-none"
-      draggable={false}
-    />
-  </div>
-
-</div>
+          <div className="flex flex-col items-center">
+            <img
+              src="/IRECCalender.png"
+              alt="IREC"
+              className="h-30 cursor-pointer w-auto object-contain select-none"
+              draggable={false}
+            />
+          </div>
+        </div>
         <nav className="flex-1 overflow-y-auto px-4 pt-5 pb-4">
           <ul className="space-y-2">
             {menuItems.map((item) => {
@@ -103,6 +115,19 @@ function Sidebar({ isOpen, onClose }) {
             })}
           </ul>
         </nav>
+
+        <div className="border-t border-gray-200 px-4 pb-4 bg-white lg:static sticky bottom-0">
+          <button
+            onClick={handleLogout}
+            className="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition-all duration-300 hover:translate-x-1 hover:bg-red-50 hover:text-red-600"
+          >
+            <LogOut
+              size={19}
+              className="transition-transform duration-300 group-hover:scale-110"
+            />
+            Logout
+          </button>
+        </div>
       </aside>
     </>
   );

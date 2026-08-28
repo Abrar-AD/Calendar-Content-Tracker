@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import axios from "axios";
+import api from "../utils/api";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import OCRImport from "../components/OCRImport";
+import AlertModal from "../components/AlertModal";
 
 import {
   Download,
@@ -16,17 +17,14 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const EXPORT_API = `${import.meta.env.VITE_API_URL}/api/import-export/export`;
+const EXPORT_API = "/api/import-export/export";
 
-const QURAN_IMPORT_API = `${import.meta.env.VITE_API_URL}/api/import-export/import/quran`;
+const QURAN_IMPORT_API = "/api/import-export/import/quran";
 
-const HADITH_IMPORT_API = `${import.meta.env.VITE_API_URL}/api/import-export/import/hadith`;
-
+const HADITH_IMPORT_API = "/api/import-export/import/hadith";
 
 function ImportExport() {
-
-// const csvSectionRef = useRef(null);
-const csvPreviewRef = useRef(null);
+  const csvPreviewRef = useRef(null);
 
   const [exporting, setExporting] = useState("");
   const [importType, setImportType] = useState("quran");
@@ -35,21 +33,27 @@ const csvPreviewRef = useRef(null);
   const [previewRows, setPreviewRows] = useState([]);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  const [importProgress, setImportProgress] = useState(0);
   const [parseError, setParseError] = useState("");
-
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
 
   useEffect(() => {
-  if (previewRows.length === 0) return;
+    if (previewRows.length === 0) return;
 
-  requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      csvPreviewRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      requestAnimationFrame(() => {
+        csvPreviewRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       });
     });
-  });
-}, [previewRows]);
+  }, [previewRows]);
 
   // ==========================================
   // CSV HELPERS
@@ -93,7 +97,7 @@ const csvPreviewRef = useRef(null);
     try {
       setExporting("quran");
 
-      const response = await axios.get(EXPORT_API);
+      const response = await api.get(EXPORT_API);
 
       const verses = response.data.quranVerses || [];
 
@@ -145,7 +149,12 @@ const csvPreviewRef = useRef(null);
     } catch (error) {
       console.error("Qur'an export failed:", error);
 
-      alert("Failed to export Qur'an verses.");
+      setAlertModal({
+        isOpen: true,
+        title: "Export Failed",
+        message: "Failed to export Qur'an verses.",
+        type: "error",
+      });
     } finally {
       setExporting("");
     }
@@ -159,7 +168,7 @@ const csvPreviewRef = useRef(null);
     try {
       setExporting("hadith");
 
-      const response = await axios.get(EXPORT_API);
+      const response = await api.get(EXPORT_API);
 
       const hadiths = response.data.hadiths || [];
 
@@ -208,7 +217,12 @@ const csvPreviewRef = useRef(null);
     } catch (error) {
       console.error("Hadith export failed:", error);
 
-      alert("Failed to export Hadith.");
+      setAlertModal({
+        isOpen: true,
+        title: "Export Failed",
+        message: "Failed to export Hadith.",
+        type: "error",
+      });
     } finally {
       setExporting("");
     }
@@ -264,6 +278,7 @@ const csvPreviewRef = useRef(null);
 
           if (importType === "quran") {
             return {
+              type: "quran",
               surahName: normalizedRow.surahname || "",
               surahNumber: normalizedRow.surahnumber || "",
               ayahNumber: normalizedRow.ayahnumber || "",
@@ -275,6 +290,7 @@ const csvPreviewRef = useRef(null);
           }
 
           return {
+            type: "hadith",
             collection: normalizedRow.collection || "",
             hadithNumber: normalizedRow.hadithnumber || "",
             content: normalizedRow.content || "",
@@ -299,16 +315,16 @@ const csvPreviewRef = useRef(null);
       }
 
       setParsedRows(cleanRows);
-setPreviewRows(cleanRows);
+      setPreviewRows(cleanRows);
 
-requestAnimationFrame(() => {
-  requestAnimationFrame(() => {
-    csvPreviewRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  });
-});
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          csvPreviewRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        });
+      });
     };
 
     if (isExcel) {
@@ -353,44 +369,29 @@ requestAnimationFrame(() => {
     });
   };
 
-
-
-  
-
-
-
-
   // ==========================================
   // ADD OCR ROW TO IMPORT PREVIEW
   // ==========================================
 
- const addOCRRowToImportPreview = (row) => {
-  setParsedRows((previousRows) => [
-    ...previousRows,
-    row,
-  ]);
+  const addOCRRowToImportPreview = (row) => {
+    setParsedRows((previousRows) => [...previousRows, row]);
 
-  setPreviewRows((previousRows) => [
-    ...previousRows,
-    row,
-  ]);
-};
+    setPreviewRows((previousRows) => [...previousRows, row]);
+  };
 
   // ==========================================
-// REMOVE ROW FROM IMPORT PREVIEW
-// ==========================================
+  // REMOVE ROW FROM IMPORT PREVIEW
+  // ==========================================
 
-const removePreviewRow = (index) => {
-  setPreviewRows((previousRows) =>
-    previousRows.filter((_, rowIndex) => rowIndex !== index)
-  );
+  const removePreviewRow = (index) => {
+    setPreviewRows((previousRows) =>
+      previousRows.filter((_, rowIndex) => rowIndex !== index),
+    );
 
-  setParsedRows((previousRows) =>
-    previousRows.filter((_, rowIndex) => rowIndex !== index)
-  );
-};
-
-
+    setParsedRows((previousRows) =>
+      previousRows.filter((_, rowIndex) => rowIndex !== index),
+    );
+  };
 
   // ==========================================
   // CHANGE IMPORT TYPE
@@ -406,37 +407,123 @@ const removePreviewRow = (index) => {
   };
 
   // ==========================================
-  // IMPORT CSV
+  // IMPORT
   // ==========================================
 
   const handleImport = async () => {
     if (parsedRows.length === 0) {
-      alert("Please select a CSV file first.");
+      setAlertModal({
+        isOpen: true,
+        title: "No Data to Import",
+        message: "Please add at least one row to the import preview first.",
+        type: "warning",
+      });
       return;
     }
 
+    let progressTimer = null;
+
     try {
       setImporting(true);
+      setImportProgress(10);
       setImportResult(null);
 
-      const api = importType === "quran" ? QURAN_IMPORT_API : HADITH_IMPORT_API;
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
-      const response = await axios.post(api, {
-        rows: parsedRows,
-      });
+      const quranRows = parsedRows.filter((row) => row.type === "quran");
 
-      setImportResult(response.data);
+      const hadithRows = parsedRows.filter((row) => row.type === "hadith");
 
-// Clear preview only when nothing failed
-if (response.data.failed === 0) {
-  setParsedRows([]);
-  setPreviewRows([]);
-  setSelectedFile(null);
-}
+      const requests = [];
+
+      if (quranRows.length > 0) {
+        requests.push(
+          api.post(QURAN_IMPORT_API, {
+            rows: quranRows,
+          }),
+        );
+      }
+
+      if (hadithRows.length > 0) {
+        requests.push(
+          api.post(HADITH_IMPORT_API, {
+            rows: hadithRows,
+          }),
+        );
+      }
+
+      setImportProgress(25);
+
+      let progress = 25;
+
+      progressTimer = setInterval(() => {
+        if (progress < 90) {
+          progress += 1;
+          setImportProgress(progress);
+        }
+      }, 150);
+
+      const responses = await Promise.all(requests);
+
+      clearInterval(progressTimer);
+
+      setImportProgress(94);
+
+      await new Promise((resolve) => setTimeout(resolve, 400));
+
+      setImportProgress(97);
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      setImportProgress(100);
+
+      const combinedResult = responses.reduce(
+        (result, response) => {
+          result.created += response.data.created || 0;
+
+          result.skipped += response.data.skipped || 0;
+
+          result.failed += response.data.failed || 0;
+
+          if (response.data.errors?.length) {
+            result.errors.push(...response.data.errors);
+          }
+
+          return result;
+        },
+        {
+          created: 0,
+          skipped: 0,
+          failed: 0,
+          errors: [],
+        },
+      );
+
+      setImportResult(combinedResult);
+
+      setImportProgress(100);
+
+      // Clear preview only when nothing failed
+      if (combinedResult.failed === 0) {
+        setParsedRows([]);
+        setPreviewRows([]);
+        setSelectedFile(null);
+      }
     } catch (error) {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+      }
+
       console.error("Import failed:", error);
 
-      alert(error.response?.data?.message || "Failed to import CSV data.");
+      setImportProgress(0);
+
+      setAlertModal({
+        isOpen: true,
+        title: "Import Failed",
+        message: error.response?.data?.message || "Failed to import data.",
+        type: "error",
+      });
     } finally {
       setImporting(false);
     }
@@ -470,7 +557,7 @@ if (response.data.failed === 0) {
           EXPORT
       ====================================== */}
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sam:p-6">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-green-50 p-3 text-green-700">
             <Download size={22} />
@@ -502,10 +589,7 @@ if (response.data.failed === 0) {
             <button
               onClick={exportQuran}
               disabled={exporting !== ""}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50 cursor-pointer active:scale-[0.98]
-transition-all
-duration-200
-disabled:cursor-not-allowed"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]"
             >
               {exporting === "quran" ? (
                 <Loader2 size={17} className="animate-spin" />
@@ -533,10 +617,7 @@ disabled:cursor-not-allowed"
             <button
               onClick={exportHadith}
               disabled={exporting !== ""}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50 cursor-pointer active:scale-[0.98]
-transition-all
-duration-200
-disabled:cursor-not-allowed"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]"
             >
               {exporting === "hadith" ? (
                 <Loader2 size={17} className="animate-spin" />
@@ -554,7 +635,7 @@ disabled:cursor-not-allowed"
           IMPORT
       ====================================== */}
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sam:p-6">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-green-50 p-3 text-green-700">
             <Upload size={22} />
@@ -579,11 +660,7 @@ disabled:cursor-not-allowed"
             <button
               type="button"
               onClick={() => handleImportTypeChange("quran")}
-              className={`cursor-pointer flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium active:scale-[0.98]
-transition-all
-duration-200
-disabled:opacity-50
-disabled:cursor-not-allowed cursor-pointer ${
+              className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-all duration-200 active:scale-[0.98] ${
                 importType === "quran"
                   ? "border-green-700 bg-green-50 text-green-700"
                   : "border-gray-200 text-gray-600 hover:bg-gray-50"
@@ -596,11 +673,7 @@ disabled:cursor-not-allowed cursor-pointer ${
             <button
               type="button"
               onClick={() => handleImportTypeChange("hadith")}
-              className={` cursor-pointer flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium active:scale-[0.98]
-transition-all
-duration-200
-disabled:opacity-50
-disabled:cursor-not-allowed cursor-pointer ${
+              className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-all duration-200 active:scale-[0.98] ${
                 importType === "hadith"
                   ? "border-green-700 bg-green-50 text-green-700"
                   : "border-gray-200 text-gray-600 hover:bg-gray-50"
@@ -613,7 +686,7 @@ disabled:cursor-not-allowed cursor-pointer ${
         </div>
 
         {/* File Upload */}
-       <div className="mt-6 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 text-center sm:p-8">
+        <div className="mt-6 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 text-center sm:p-8">
           <Upload size={32} className="mx-auto text-gray-400" />
 
           <p className="mt-3 font-medium text-gray-700">
@@ -637,9 +710,7 @@ disabled:cursor-not-allowed cursor-pointer ${
           </label>
         </div>
 
-      <OCRImport
-  onAddToPreview={addOCRRowToImportPreview}
-/>
+        <OCRImport onAddToPreview={addOCRRowToImportPreview} />
 
         {/* Selected File */}
         {selectedFile && (
@@ -647,10 +718,10 @@ disabled:cursor-not-allowed cursor-pointer ${
             <div className="flex min-w-0 items-center gap-3">
               <FileSpreadsheet size={20} className="text-green-700" />
 
-              <div>
+              <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-gray-700">
-  {selectedFile.name}
-</p>
+                  {selectedFile.name}
+                </p>
 
                 <p className="mt-1 text-xs text-gray-400">
                   {parsedRows.length} data row
@@ -660,10 +731,10 @@ disabled:cursor-not-allowed cursor-pointer ${
             </div>
 
             <button
-  type="button"
-  onClick={clearImport}
-  className="self-end rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 sm:self-auto"
->
+              type="button"
+              onClick={clearImport}
+              className="self-end rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 sm:self-auto"
+            >
               <X size={18} />
             </button>
           </div>
@@ -679,231 +750,221 @@ disabled:cursor-not-allowed cursor-pointer ${
         )}
 
         {/* Preview */}
-       {previewRows.length > 0 && (
-  <div
-    ref={csvPreviewRef}
-    className="mt-6 scroll-mt-6"
-  >
-    {/* Preview Header */}
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <h3 className="font-semibold text-gray-900">
-        Import Preview
-      </h3>
+        {previewRows.length > 0 && (
+          <div ref={csvPreviewRef} className="mt-6 scroll-mt-6">
+            {/* Preview Header */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="font-semibold text-gray-900">Import Preview</h3>
 
-      <span className="text-xs text-gray-500">
-        Showing all {previewRows.length} rows
-      </span>
-    </div>
-
-    {/* =========================
-        MOBILE PREVIEW
-    ========================= */}
-    <div className="mt-3 max-h-[600px] space-y-3 overflow-y-auto pr-1 md:hidden scroll-area">
-      {previewRows.map((row, index) => (
-        <div
-  key={index}
-  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
->
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                {importType === "quran"
-                  ? "Qur'an Verse"
-                  : "Hadith"}
-              </p>
-
-              {importType === "quran" ? (
-                <>
-                  <p className="mt-1 font-semibold text-gray-900">
-                    {row.surahName || "-"}
-                  </p>
-
-                  <p className="mt-1 text-sm font-medium text-green-700">
-                    {row.surahNumber || "-"}:
-                    {row.ayahNumber || "-"}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-1 font-semibold text-gray-900">
-                    {row.collection || "-"}
-                  </p>
-
-                  <p className="mt-1 text-sm font-medium text-green-700">
-                    Hadith {row.hadithNumber || "-"}
-                  </p>
-                </>
-              )}
+              <span className="text-xs text-gray-500">
+                Showing all {previewRows.length} rows
+              </span>
             </div>
 
+            {/* =========================
+                MOBILE PREVIEW
+            ========================= */}
+            <div className="mt-3 max-h-[600px] space-y-3 overflow-y-auto pr-1 md:hidden scroll-area">
+              {previewRows.map((row, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                        {row.type === "quran" ? "Qur'an Verse" : "Hadith"}
+                      </p>
+
+                      {row.type === "quran" ? (
+                        <>
+                          <p className="mt-1 font-semibold text-gray-900">
+                            {row.surahName || "-"}
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-green-700">
+                            {row.surahNumber || "-"}:{row.ayahNumber || "-"}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-1 font-semibold text-gray-900">
+                            {row.collection || "-"}
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-green-700">
+                            Hadith {row.hadithNumber || "-"}
+                          </p>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => removePreviewRow(index)}
+                      className="shrink-0 rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                      title="Remove row"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                        Topic
+                      </p>
+
+                      <p className="mt-1 text-sm text-gray-700">
+                        {row.topic || "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                        Content
+                      </p>
+
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
+                        {row.content || "-"}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Year
+                        </p>
+
+                        <p className="mt-1 text-sm text-gray-700">
+                          {row.year || "-"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Month
+                        </p>
+
+                        <p className="mt-1 text-sm text-gray-700">
+                          {row.month || "-"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* =========================
+                DESKTOP PREVIEW
+            ========================= */}
+            <div className="mt-3 hidden overflow-hidden rounded-lg border border-gray-200 md:block">
+              <div className="max-h-[500px] overflow-auto">
+                <table className="w-full min-w-[900px] text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-500">
+                    <tr>
+                      <th className="px-4 py-3">Type</th>
+
+                      <th className="px-4 py-3">Reference</th>
+
+                      <th className="px-4 py-3">Topic</th>
+
+                      <th className="px-4 py-3">Content</th>
+
+                      <th className="px-4 py-3">Year</th>
+
+                      <th className="px-4 py-3">Month</th>
+
+                      <th className="px-4 py-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-gray-100">
+                    {previewRows.map((row, index) => (
+                      <tr key={index}>
+                        <td className="px-4 py-3 font-medium">
+                          {row.type === "quran" ? "Qur'an" : "Hadith"}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {row.type === "quran"
+                            ? `${row.surahName || "-"} ${
+                                row.surahNumber || "-"
+                              }:${row.ayahNumber || "-"}`
+                            : `${row.collection || "-"} · ${
+                                row.hadithNumber || "-"
+                              }`}
+                        </td>
+
+                        <td className="px-4 py-3">{row.topic || "-"}</td>
+
+                        <td className="max-w-lg whitespace-pre-wrap break-words px-4 py-3">
+                          {row.content || "-"}
+                        </td>
+
+                        <td className="px-4 py-3">{row.year || "-"}</td>
+
+                        <td className="px-4 py-3">{row.month || "-"}</td>
+
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => removePreviewRow(index)}
+                            className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                            title="Remove row"
+                          >
+                            <X size={18} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {importing && (
+              <div className="mt-5 rounded-xl border border-green-100 bg-green-50 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-green-800">
+                    Importing data...
+                  </span>
+
+                  <span className="text-sm font-semibold text-green-700">
+                    {importProgress}%
+                  </span>
+                </div>
+
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-full rounded-full bg-green-700 transition-all duration-500"
+                    style={{ width: `${importProgress}%` }}
+                  />
+                </div>
+
+                <p className="mt-2 text-xs text-gray-500">
+                  Please wait while your data is being imported.
+                </p>
+              </div>
+            )}
+
+            {/* Import */}
             <button
-              type="button"
-              onClick={() => removePreviewRow(index)}
-              className="shrink-0 rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
-              title="Remove row"
+              onClick={handleImport}
+              disabled={importing}
+              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-green-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <X size={18} />
+              {importing ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <Upload size={18} />
+              )}
+
+              {importing ? "Importing..." : `Import ${parsedRows.length} Rows`}
             </button>
           </div>
-
-          <div className="mt-4 space-y-3">
-            <div>
-  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-    Topic
-  </p>
-
-  <p className="mt-1 text-sm text-gray-700">
-    {row.topic || "-"}
-  </p>
-</div>
-
-           <div>
-  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-    Content
-  </p>
-
-  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
-  {row.content || "-"}
-</p>
-</div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Year
-                </p>
-
-                <p className="mt-1 text-sm text-gray-700">
-                  {row.year || "-"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Month
-                </p>
-
-                <p className="mt-1 text-sm text-gray-700">
-                  {row.month || "-"}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-
-    {/* =========================
-        DESKTOP PREVIEW
-    ========================= */}
-    <div className="mt-3 hidden overflow-hidden rounded-lg border border-gray-200 md:block">
-      <div className="max-h-[500px] overflow-auto">
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-500">
-            {importType === "quran" ? (
-              <tr>
-                <th className="px-4 py-3">Surah</th>
-                <th className="px-4 py-3">Reference</th>
-                <th className="px-4 py-3">Topic</th>
-                <th className="px-4 py-3">Content</th>
-                <th className="px-4 py-3">Year</th>
-                <th className="px-4 py-3">Month</th>
-                <th className="px-4 py-3 text-center">
-                  Action
-                </th>
-              </tr>
-            ) : (
-              <tr>
-                <th className="px-4 py-3">Collection</th>
-                <th className="px-4 py-3">Number</th>
-                <th className="px-4 py-3">Topic</th>
-                <th className="px-4 py-3">Content</th>
-                <th className="px-4 py-3">Year</th>
-                <th className="px-4 py-3">Month</th>
-                <th className="px-4 py-3 text-center">
-                  Action
-                </th>
-              </tr>
-            )}
-          </thead>
-
-          <tbody className="divide-y divide-gray-100">
-            {previewRows.map((row, index) => (
-              <tr key={index}>
-                {importType === "quran" ? (
-                  <>
-                    <td className="px-4 py-3">
-                      {row.surahName || "-"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {row.surahNumber || "-"}:
-                      {row.ayahNumber || "-"}
-                    </td>
-                  </>
-                ) : (
-                  <>
-                    <td className="px-4 py-3">
-                      {row.collection || "-"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {row.hadithNumber || "-"}
-                    </td>
-                  </>
-                )}
-
-                <td className="px-4 py-3">
-                  {row.topic || "-"}
-                </td>
-
-                <td className="max-w-lg whitespace-pre-wrap break-words px-4 py-3">
-                  {row.content || "-"}
-                </td>
-
-                <td className="px-4 py-3">
-                  {row.year || "-"}
-                </td>
-
-                <td className="px-4 py-3">
-                  {row.month || "-"}
-                </td>
-
-                <td className="px-4 py-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => removePreviewRow(index)}
-                    className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                    title="Remove row"
-                  >
-                    <X size={18} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    {/* Import */}
-    <button
-      onClick={handleImport}
-      disabled={importing}
-      className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-green-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {importing ? (
-        <Loader2 size={18} className="animate-spin" />
-      ) : (
-        <Upload size={18} />
-      )}
-
-      {importing
-        ? "Importing..."
-        : `Import ${parsedRows.length} Rows`}
-    </button>
-  </div>
-)}
+        )}
 
         {/* Import Result */}
         {importResult && (
@@ -914,7 +975,7 @@ disabled:cursor-not-allowed cursor-pointer ${
               <h3 className="font-semibold text-green-800">Import Completed</h3>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-lg bg-white p-3 text-center">
                 <p className="text-2xl font-bold text-green-700">
                   {importResult.created || 0}
@@ -958,6 +1019,18 @@ disabled:cursor-not-allowed cursor-pointer ${
           </div>
         )}
       </div>
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

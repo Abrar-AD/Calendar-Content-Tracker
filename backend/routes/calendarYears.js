@@ -42,6 +42,11 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid calendar year ID",
+      });
+    }
 
     const year = await prisma.calendarYear.findUnique({
       where: {
@@ -112,12 +117,11 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const existingYear =
-      await prisma.calendarYear.findUnique({
-        where: {
-          year,
-        },
-      });
+    const existingYear = await prisma.calendarYear.findUnique({
+      where: {
+        year,
+      },
+    });
 
     if (existingYear) {
       return res.status(409).json({

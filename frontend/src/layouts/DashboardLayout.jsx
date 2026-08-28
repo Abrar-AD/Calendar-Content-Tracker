@@ -6,7 +6,7 @@ import Sidebar from "../components/Sidebar";
 function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   return (
- <div className="flex h-[100dvh] flex-col overflow-hidden bg-gray-50">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-gray-50">
       {/* Mobile Header */}
       <div className="sticky top-0 z-30 flex h-16 mt-2 items-center justify-between rounded-b-2xl border-b border-gray-200 bg-white px-4 shadow-sm lg:hidden">
         <h1 className="text-lg font-bold text-green-900">
@@ -22,8 +22,8 @@ function DashboardLayout() {
       </div>
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-<main
-  className="
+      <main
+        className="
     flex-1
     min-h-0
     px-4
@@ -35,12 +35,11 @@ function DashboardLayout() {
     lg:px-8
     lg:pt-8
     lg:pb-0
-    overflow-auto scroll-area
     overflow-y-auto scroll-area
   "
->
-  <Outlet />
-</main>
+      >
+        <Outlet />
+      </main>
     </div>
   );
 }

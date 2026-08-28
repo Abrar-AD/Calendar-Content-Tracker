@@ -38,6 +38,11 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid Hadith ID",
+      });
+    }
 
     const hadith = await prisma.hadith.findUnique({
       where: {
@@ -85,9 +90,9 @@ router.post("/", async (req, res) => {
     } = req.body;
 
     if (
-      !collection ||
-      !hadithNumber ||
-      !content
+      !String(collection || "").trim() ||
+      !String(hadithNumber || "").trim() ||
+      !String(content || "").trim()
     ) {
       return res.status(400).json({
         message: "Required fields are missing",
@@ -95,16 +100,12 @@ router.post("/", async (req, res) => {
     }
 
     // Check duplicate Hadith
-    const existingHadith =
-      await prisma.hadith.findUnique({
-        where: {
-          collection_hadithNumber: {
-            collection: collection.trim(),
-            hadithNumber:
-              String(hadithNumber).trim(),
-          },
-        },
-      });
+    const existingHadith = await prisma.hadith.findFirst({
+      where: {
+        collection: collection.trim(),
+        hadithNumber: String(hadithNumber).trim(),
+      },
+    });
 
     if (existingHadith) {
       return res.status(409).json({
@@ -117,30 +118,20 @@ router.post("/", async (req, res) => {
       data: {
         collection: collection.trim(),
 
-        hadithNumber:
-          String(hadithNumber).trim(),
+        hadithNumber: String(hadithNumber).trim(),
 
         content: content.trim(),
 
-        topicId: topicId
-          ? Number(topicId)
-          : null,
+        topicId: topicId ? Number(topicId) : null,
 
         usages: {
-          create: calendarUsages.map(
-            (usage) => ({
-              calendarYearId: Number(
-                usage.calendarYearId
-              ),
+          create: calendarUsages.map((usage) => ({
+            calendarYearId: Number(usage.calendarYearId),
 
-              calendarMonthId:
-                usage.calendarMonthId
-                  ? Number(
-                      usage.calendarMonthId
-                    )
-                  : null,
-            })
-          ),
+            calendarMonthId: usage.calendarMonthId
+              ? Number(usage.calendarMonthId)
+              : null,
+          })),
         },
       },
 
@@ -171,7 +162,11 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
-
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid Hadith ID",
+      });
+    }
     const {
       collection,
       hadithNumber,
@@ -181,73 +176,61 @@ router.put("/:id", async (req, res) => {
     } = req.body;
 
     if (
-      !collection ||
-      !hadithNumber ||
-      !content
+      !String(collection || "").trim() ||
+      !String(hadithNumber || "").trim() ||
+      !String(content || "").trim()
     ) {
       return res.status(400).json({
         message: "Required fields are missing",
       });
     }
 
-    const hadith = await prisma.$transaction(
-      async (tx) => {
-        // Delete previous Year + Month usage history
-        await tx.hadithUsage.deleteMany({
-          where: {
-            hadithId: id,
+    const hadith = await prisma.$transaction(async (tx) => {
+      // Delete previous Year + Month usage history
+      await tx.hadithUsage.deleteMany({
+        where: {
+          hadithId: id,
+        },
+      });
+
+      // Update Hadith and create new usage history
+      return tx.hadith.update({
+        where: {
+          id,
+        },
+
+        data: {
+          collection: collection.trim(),
+
+          hadithNumber: String(hadithNumber).trim(),
+
+          content: content.trim(),
+
+          topicId: topicId ? Number(topicId) : null,
+
+          usages: {
+            create: calendarUsages.map((usage) => ({
+              calendarYearId: Number(usage.calendarYearId),
+
+              calendarMonthId: usage.calendarMonthId
+                ? Number(usage.calendarMonthId)
+                : null,
+            })),
           },
-        });
+        },
 
-        // Update Hadith and create new usage history
-        return tx.hadith.update({
-          where: {
-            id,
-          },
+        include: {
+          topic: true,
 
-          data: {
-            collection: collection.trim(),
-
-            hadithNumber:
-              String(hadithNumber).trim(),
-
-            content: content.trim(),
-
-            topicId: topicId
-              ? Number(topicId)
-              : null,
-
-            usages: {
-              create: calendarUsages.map(
-                (usage) => ({
-                  calendarYearId: Number(
-                    usage.calendarYearId
-                  ),
-
-                  calendarMonthId:
-                    usage.calendarMonthId
-                      ? Number(
-                          usage.calendarMonthId
-                        )
-                      : null,
-                })
-              ),
+          usages: {
+            include: {
+              calendarYear: true,
+              calendarMonth: true,
             },
           },
-
-          include: {
-            topic: true,
-
-            usages: {
-              include: {
-                calendarYear: true,
-                calendarMonth: true,
-              },
-            },
-          },
-        });
-      }
-    );
+        },
+      });
+    });
 
     res.json(hadith);
   } catch (error) {
@@ -264,6 +247,11 @@ router.put("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({
+        message: "Invalid Hadith ID",
+      });
+    }
 
     await prisma.hadith.delete({
       where: {

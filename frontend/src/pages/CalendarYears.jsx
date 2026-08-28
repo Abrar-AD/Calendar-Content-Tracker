@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../utils/api";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import AlertModal from "../components/AlertModal";
 import {
   CalendarDays,
   Plus,
@@ -14,7 +15,7 @@ import {
   Search,
 } from "lucide-react";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/api/calendar-years`;
+const API_URL = "/api/calendar-years";
 
 function CalendarYears() {
   const [years, setYears] = useState([]);
@@ -23,6 +24,13 @@ function CalendarYears() {
   const [newYear, setNewYear] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
+  const [deleteId, setDeleteId] = useState(null);
   const navigate = useNavigate();
 
   // Fetch years from backend
@@ -30,12 +38,17 @@ function CalendarYears() {
     try {
       setLoading(true);
 
-      const response = await axios.get(API_URL);
+      const response = await api.get(API_URL);
 
       setYears(response.data);
     } catch (error) {
       console.error("Failed to fetch years:", error);
-      alert("Failed to load calendar years.");
+      setAlertModal({
+        isOpen: true,
+        title: "Failed to Load",
+        message: "Failed to load calendar years.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -72,22 +85,27 @@ function CalendarYears() {
   }, [showModal, saving]);
 
   const filteredYears = years.filter((item) =>
-  String(item.year).includes(searchTerm.trim())
-);
+    String(item.year).includes(searchTerm.trim()),
+  );
 
   // Add Year
   const handleAddYear = async (e) => {
     e.preventDefault();
 
     if (!newYear) {
-      alert("Please enter a year.");
+      setAlertModal({
+        isOpen: true,
+        title: "Year Required",
+        message: "Please enter a year.",
+        type: "warning",
+      });
       return;
     }
 
     try {
       setSaving(true);
 
-      await axios.post(API_URL, {
+      await api.post(API_URL, {
         year: Number(newYear),
       });
 
@@ -96,31 +114,61 @@ function CalendarYears() {
 
       // Fetch updated data
       await fetchYears();
+
+      setAlertModal({
+        isOpen: true,
+        title: "Year Added",
+        message: "Calendar year added successfully.",
+        type: "success",
+      });
     } catch (error) {
       console.error("Failed to add year:", error);
 
-      alert(error.response?.data?.message || "Failed to add calendar year.");
+      setAlertModal({
+        isOpen: true,
+        title: "Failed to Add Year",
+        message:
+          error.response?.data?.message || "Failed to add calendar year.",
+        type: "error",
+      });
     } finally {
       setSaving(false);
     }
   };
 
   // Delete Year
-  const handleDelete = async (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this calendar year?",
-    );
-
-    if (!confirmDelete) return;
+  const handleDelete = async () => {
+    if (!deleteId) {
+      return;
+    }
 
     try {
-      await axios.delete(`${API_URL}/${id}`);
+      await api.delete(`${API_URL}/${deleteId}`);
 
-      setYears((currentYears) => currentYears.filter((item) => item.id !== id));
+      setYears((currentYears) =>
+        currentYears.filter((item) => item.id !== deleteId),
+      );
+
+      setDeleteId(null);
+
+      setAlertModal({
+        isOpen: true,
+        title: "Year Deleted",
+        message: "Calendar year deleted successfully.",
+        type: "success",
+      });
     } catch (error) {
       console.error("Failed to delete year:", error);
 
-      alert("Failed to delete calendar year.");
+      setDeleteId(null);
+
+      setAlertModal({
+        isOpen: true,
+        title: "Delete Failed",
+        message:
+          error.response?.data?.message || "Failed to delete calendar year.",
+        type: "error",
+      });
     }
   };
 
@@ -216,7 +264,7 @@ disabled:cursor-not-allowed"
                   </div>
 
                   <button
-                    onClick={() => handleDelete(item.id)}
+                    onClick={() => setDeleteId(item.id)}
                     className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600 hover:scale-[1.02] active:scale-[0.98] cursor-pointer
 transition-all
 duration-200
@@ -268,26 +316,22 @@ disabled:cursor-not-allowed cursor-pointer"
               </div>
             ))}
             {filteredYears.length === 0 && (
-  <div className="col-span-full py-12 text-center">
-    <Search
-      size={40}
-      className="mx-auto text-gray-300"
-    />
+              <div className="col-span-full py-12 text-center">
+                <Search size={40} className="mx-auto text-gray-300" />
 
-    <p className="mt-3 font-semibold text-gray-700">
-      No calendar year found
-    </p>
+                <p className="mt-3 font-semibold text-gray-700">
+                  No calendar year found
+                </p>
 
-    <p className="mt-1 text-sm text-gray-500">
-      Try searching for another year.
-    </p>
-  </div>
-)}
+                <p className="mt-1 text-sm text-gray-500">
+                  Try searching for another year.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      
       {/* Add Year Modal */}
       <AnimatePresence>
         {showModal && (
@@ -392,6 +436,29 @@ disabled:cursor-not-allowed cursor-pointer"
           </motion.div>
         )}
       </AnimatePresence>
+
+      <AlertModal
+        isOpen={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+        title="Delete Calendar Year?"
+        message="Are you sure you want to delete this calendar year? This action cannot be undone."
+        type="warning"
+        confirmText="Delete"
+      />
+
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

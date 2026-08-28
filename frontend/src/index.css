@@ -28,7 +28,7 @@ body,
 }
 
 ::selection {
-    background-color: #15803d;
+  background-color: #15803d;
   color: #fff;
 }
 
@@ -70,7 +70,3 @@ body,
 *:hover {
   scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
 }
-
-
-
-

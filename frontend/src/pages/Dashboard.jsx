@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../utils/api";
+import AlertModal from "../components/AlertModal";
 import {
   BookOpen,
   Library,
@@ -9,22 +10,31 @@ import {
   CircleOff,
 } from "lucide-react";
 
-const DASHBOARD_API = `${import.meta.env.VITE_API_URL}/api/dashboard`;
-
 function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
 
   const fetchDashboard = async () => {
     try {
       setLoading(true);
 
-      const response = await axios.get(DASHBOARD_API);
+      const response = await api.get("/api/dashboard");
 
       setData(response.data);
     } catch (error) {
       console.error("Failed to load dashboard:", error);
-      alert("Failed to load dashboard data.");
+      setAlertModal({
+        isOpen: true,
+        title: "Failed to Load",
+        message: "Failed to load dashboard data.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -112,19 +122,13 @@ function Dashboard() {
             >
               <div className="flex items-start justify-between">
                 <div>
-                  {/* <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-                    {stat.title}
-                  </p> */}
                   <p className="h-10 flex items-start text-sm font-semibold uppercase tracking-wide text-gray-500">
-  {stat.title}
-</p>
+                    {stat.title}
+                  </p>
 
-                  {/* <p className="mt-4 text-4xl font-bold tracking-tight text-gray-900">
-                    {stat.value.toLocaleString()}
-                  </p> */}
                   <p className="mt-4 min-h-[48px] flex items-end text-4xl font-bold tracking-tight text-gray-900">
-  {stat.value.toLocaleString()}
-</p>
+                    {stat.value.toLocaleString()}
+                  </p>
                 </div>
 
                 <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-green-100 text-green-700 transition-colors duration-300 group-hover:bg-green-700 group-hover:text-white">
@@ -276,6 +280,19 @@ function Dashboard() {
           </div>
         </div>
       </div>
+
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

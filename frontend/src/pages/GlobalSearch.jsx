@@ -1,6 +1,7 @@
 import { useState } from "react";
-import axios from "axios";
+import api from "../utils/api";
 import StatusBadge from "../components/StatusBadge";
+import AlertModal from "../components/AlertModal";
 import {
   Search,
   BookOpen,
@@ -10,7 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-const SEARCH_API = `${import.meta.env.VITE_API_URL}/api/search`;
+const SEARCH_API = "/api/search";
 
 function GlobalSearch() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -21,6 +22,13 @@ function GlobalSearch() {
 
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -33,7 +41,7 @@ function GlobalSearch() {
       setLoading(true);
       setHasSearched(true);
 
-      const response = await axios.get(SEARCH_API, {
+      const response = await api.get(SEARCH_API, {
         params: {
           q: searchTerm.trim(),
         },
@@ -46,9 +54,13 @@ function GlobalSearch() {
     } catch (error) {
       console.error("Search failed:", error);
 
-      alert(
-        error.response?.data?.message || "Search failed. Please try again.",
-      );
+      setAlertModal({
+        isOpen: true,
+        title: "Search Failed",
+        message:
+          error.response?.data?.message || "Search failed. Please try again.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -91,7 +103,7 @@ function GlobalSearch() {
           <button
             type="submit"
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-7 py-3.5 font-medium text-white hover:bg-green-800 disabled:opacity-60 hover:scale-[1.02] cursor-pointer
+            className="flex items-center justify-center gap-2 rounded-lg bg-green-700 px-7 py-3.5 font-medium text-white hover:bg-green-800 hover:scale-[1.02] cursor-pointer
 active:scale-[0.98]
 transition-all
 duration-200
@@ -249,9 +261,9 @@ disabled:cursor-not-allowed"
                                 : usage.calendarYear.year}
                             </span>
                           ))
-                       ) : (
-  <StatusBadge show />
-)}
+                        ) : (
+                          <StatusBadge show />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -328,9 +340,9 @@ disabled:cursor-not-allowed"
                                 : usage.calendarYear.year}
                             </span>
                           ))
-                       ) : (
-  <StatusBadge show />
-)}
+                        ) : (
+                          <StatusBadge show />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -340,6 +352,18 @@ disabled:cursor-not-allowed"
           )}
         </div>
       )}
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

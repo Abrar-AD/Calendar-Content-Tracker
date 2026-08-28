@@ -3,9 +3,21 @@ const prisma = require("../lib/prisma");
 
 const router = express.Router();
 
+let dashboardCache = null;
+let dashboardCacheTime = 0;
+
+const DASHBOARD_CACHE_TTL = 15000;
+
 // GET Dashboard Statistics
 router.get("/", async (req, res) => {
   try {
+    const now = Date.now();
+
+    // Return cached dashboard data
+    if (dashboardCache && now - dashboardCacheTime < DASHBOARD_CACHE_TTL) {
+      return res.json(dashboardCache);
+    }
+
     const [
       totalQuranVerses,
       totalHadiths,
@@ -40,18 +52,39 @@ router.get("/", async (req, res) => {
       // Recent Qur'an Verses
       prisma.quranVerse.findMany({
         take: 5,
-
         orderBy: {
           createdAt: "desc",
         },
+        select: {
+          id: true,
+          surahName: true,
+          surahNumber: true,
+          ayahNumber: true,
+          content: true,
+          createdAt: true,
 
-        include: {
-          topic: true,
+          topic: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
 
           usages: {
-            include: {
-              calendarYear: true,
-              calendarMonth: true,
+            select: {
+              id: true,
+
+              calendarYear: {
+                select: {
+                  year: true,
+                },
+              },
+
+              calendarMonth: {
+                select: {
+                  name: true,
+                },
+              },
             },
           },
         },
@@ -60,25 +93,45 @@ router.get("/", async (req, res) => {
       // Recent Hadith
       prisma.hadith.findMany({
         take: 5,
-
         orderBy: {
           createdAt: "desc",
         },
+        select: {
+          id: true,
+          collection: true,
+          hadithNumber: true,
+          content: true,
+          createdAt: true,
 
-        include: {
-          topic: true,
+          topic: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
 
           usages: {
-            include: {
-              calendarYear: true,
-              calendarMonth: true,
+            select: {
+              id: true,
+
+              calendarYear: {
+                select: {
+                  year: true,
+                },
+              },
+
+              calendarMonth: {
+                select: {
+                  name: true,
+                },
+              },
             },
           },
         },
       }),
     ]);
 
-    res.json({
+    const result = {
       stats: {
         totalQuranVerses,
         totalHadiths,
@@ -90,7 +143,12 @@ router.get("/", async (req, res) => {
 
       recentQuranVerses,
       recentHadiths,
-    });
+    };
+
+    dashboardCache = result;
+    dashboardCacheTime = now;
+
+    return res.json(result);
   } catch (error) {
     console.error("Dashboard Error:", error);
 

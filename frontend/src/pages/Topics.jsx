@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../utils/api";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Plus, Tags, Pencil, Trash2, X, Search, Loader2 } from "lucide-react";
+import AlertModal from "../components/AlertModal";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/api/topics`;
+const API_URL = "/api/topics";
 
 function Topics() {
   const navigate = useNavigate();
@@ -17,17 +18,30 @@ function Topics() {
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
+
+  const [deleteId, setDeleteId] = useState(null);
 
   const fetchTopics = async () => {
     try {
       setLoading(true);
 
-      const response = await axios.get(API_URL);
+      const response = await api.get(API_URL);
 
       setTopics(response.data);
     } catch (error) {
       console.error(error);
-      alert("Failed to load topics.");
+      setAlertModal({
+        isOpen: true,
+        title: "Failed to Load",
+        message: "Failed to load topics.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -85,7 +99,12 @@ function Topics() {
     e.preventDefault();
 
     if (!topicName.trim()) {
-      alert("Topic name is required.");
+      setAlertModal({
+        isOpen: true,
+        title: "Topic Name Required",
+        message: "Please enter a topic name.",
+        type: "warning",
+      });
       return;
     }
 
@@ -98,9 +117,9 @@ function Topics() {
       };
 
       if (editingTopic) {
-        await axios.put(`${API_URL}/${editingTopic.id}`, data);
+        await api.put(`${API_URL}/${editingTopic.id}`, data);
       } else {
-        await axios.post(API_URL, data);
+        await api.post(API_URL, data);
       }
 
       setShowModal(false);
@@ -108,33 +127,59 @@ function Topics() {
       setTopicName("");
       setDescription("");
 
+      setAlertModal({
+        isOpen: true,
+        title: editingTopic ? "Topic Updated" : "Topic Added",
+        message: editingTopic
+          ? "Topic updated successfully."
+          : "Topic added successfully.",
+        type: "success",
+      });
+
       await fetchTopics();
     } catch (error) {
       console.error(error);
 
-      alert(error.response?.data?.message || "Failed to save topic.");
+      setAlertModal({
+        isOpen: true,
+        title: "Save Failed",
+        message: error.response?.data?.message || "Failed to save topic.",
+        type: "error",
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this topic?",
-    );
-
-    if (!confirmDelete) return;
+  const handleDelete = async () => {
+    if (!deleteId) return;
 
     try {
-      await axios.delete(`${API_URL}/${id}`);
+      await api.delete(`${API_URL}/${deleteId}`);
 
       setTopics((currentTopics) =>
-        currentTopics.filter((topic) => topic.id !== id),
+        currentTopics.filter((topic) => topic.id !== deleteId),
       );
+
+      setDeleteId(null);
+
+      setAlertModal({
+        isOpen: true,
+        title: "Topic Deleted",
+        message: "Topic deleted successfully.",
+        type: "success",
+      });
     } catch (error) {
       console.error(error);
 
-      alert("Failed to delete topic.");
+      setDeleteId(null);
+
+      setAlertModal({
+        isOpen: true,
+        title: "Delete Failed",
+        message: error.response?.data?.message || "Failed to delete topic.",
+        type: "error",
+      });
     }
   };
 
@@ -189,74 +234,66 @@ disabled:cursor-not-allowed"
       )}
 
       {/* Topics */}
-      {!loading && (
+      {!loading && filteredTopics.length > 0 && (
         <div className="scroll-area h-[calc(100dvh-260px)] overflow-y-auto px-1 pt-2 pb-3">
-  <div className="grid grid-cols-1 gap-5 pb-2 md:grid-cols-2 xl:grid-cols-3">
-    {filteredTopics.map((topic) => {
-            const totalItems =
-              (topic._count?.quranVerses || 0) + (topic._count?.hadiths || 0);
+          <div className="grid grid-cols-1 gap-5 pb-2 md:grid-cols-2 xl:grid-cols-3">
+            {filteredTopics.map((topic) => {
+              const totalItems =
+                (topic._count?.quranVerses || 0) + (topic._count?.hadiths || 0);
 
-            return (
-              <div
-                key={topic.id}
-                onClick={() => navigate(`/topics/${topic.id}`)}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-green-300 hover:shadow-lg"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-green-50 text-green-700">
-                      <Tags size={21} />
+              return (
+                <div
+                  key={topic.id}
+                  onClick={() => navigate(`/topics/${topic.id}`)}
+                  className="cursor-pointer rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-green-300 hover:shadow-lg"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-green-50 text-green-700">
+                        <Tags size={21} />
+                      </div>
+
+                      <div>
+                        <h2 className="font-semibold text-gray-900">
+                          {topic.name}
+                        </h2>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          {totalItems} items
+                        </p>
+                      </div>
                     </div>
 
-                    <div>
-                      <h2 className="font-semibold text-gray-900">
-                        {topic.name}
-                      </h2>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(topic);
+                        }}
+                        className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                      >
+                        <Pencil size={17} />
+                      </button>
 
-                      <p className="mt-1 text-xs text-gray-500">
-                        {totalItems} items
-                      </p>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteId(topic.id);
+                        }}
+                        className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                      >
+                        <Trash2 size={17} />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex gap-1">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEditModal(topic);
-                      }}
-                      className="rounded-lg p-2 text-gray-400 hover:bg-green-50 hover:text-green-700 active:scale-[0.98]
-transition-all
-duration-200
-disabled:opacity-50
-disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <Pencil size={17} />
-                    </button>
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(topic.id);
-                      }}
-                      className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 active:scale-[0.98]
-transition-all
-duration-200
-disabled:opacity-50
-disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  </div>
+                  <p className="mt-5 text-sm leading-6 text-gray-500">
+                    {topic.description || "No description available."}
+                  </p>
                 </div>
-
-                <p className="mt-5 text-sm leading-6 text-gray-500">
-                  {topic.description || "No description available."}
-                </p>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -385,6 +422,31 @@ disabled:cursor-not-allowed cursor-pointer"
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Delete Confirmation */}
+      <AlertModal
+        isOpen={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+        title="Delete Topic?"
+        message="Are you sure you want to delete this topic? This action cannot be undone."
+        type="warning"
+        confirmText="Delete"
+      />
+
+      {/* General Alert */}
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={() =>
+          setAlertModal((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        title={alertModal.title}
+        message={alertModal.message}
+        type={alertModal.type}
+      />
     </div>
   );
 }

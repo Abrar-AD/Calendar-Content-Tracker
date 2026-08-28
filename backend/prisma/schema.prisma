@@ -30,7 +30,7 @@ model CalendarMonth {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  calendarYear CalendarYear  @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
+  calendarYear CalendarYear @relation(fields: [calendarYearId], references: [id], onDelete: Cascade)
 
   quranUsages  QuranUsage[]
   hadithUsages HadithUsage[]
@@ -106,4 +106,12 @@ model HadithUsage {
   calendarMonth CalendarMonth? @relation(fields: [calendarMonthId], references: [id], onDelete: SetNull)
 
   @@unique([hadithId, calendarYearId, calendarMonthId])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
