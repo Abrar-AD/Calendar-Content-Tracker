@@ -17,15 +17,18 @@ async function createOrResetAdmin() {
     });
 
     if (existingUser) {
-      const user = await prisma.user.update({
-        where: {
-          username,
-        },
-        data: {
-          passwordHash,
-        },
-      });
-
+      const user = await prisma.user.upsert({
+  where: {
+    username,
+  },
+  update: {
+    passwordHash,
+  },
+  create: {
+    username,
+    passwordHash,
+  },
+});
       console.log("Admin password reset successfully.");
       console.log("Username:", user.username);
       console.log("Password:", password);
