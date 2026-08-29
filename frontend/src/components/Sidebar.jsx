@@ -70,7 +70,7 @@ function Sidebar({ isOpen, onClose }) {
             />
           </div>
         </div>
-        <nav className="flex-1 overflow-y-auto px-4 pt-5 pb-4">
+        <nav className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-4">
           <ul className="space-y-2">
             {menuItems.map((item) => {
               const Icon = item.icon;
@@ -116,7 +116,7 @@ function Sidebar({ isOpen, onClose }) {
           </ul>
         </nav>
 
-        <div className="border-t border-gray-200 px-4 pb-4 bg-white lg:static sticky bottom-0">
+        <div className="shrink-0 border-t border-gray-200 px-4 pb-4 bg-white lg:static sticky bottom-0">
           <button
             onClick={handleLogout}
             className="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition-all duration-300 hover:translate-x-1 hover:bg-red-50 hover:text-red-600"
