@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../utils/api";
-
+import { useNavigate } from "react-router-dom";
 import {
   Database,
   Info,
@@ -14,6 +14,7 @@ import {
   Code2,
   Server,
   UserRound,
+  LogOut,
 } from "lucide-react";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || "1.0.0";
@@ -23,6 +24,18 @@ const DASHBOARD_API = "/api/dashboard";
 function Settings() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/api/auth/logout");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      navigate("/login", { replace: true });
+    }
+  };
 
   const fetchDashboard = async () => {
     try {
@@ -276,6 +289,16 @@ function Settings() {
             </p>
           </div>
         </div>
+      </div>
+      {/* Mobile Logout */}
+      <div className="lg:hidden">
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm font-medium text-red-600 transition-all duration-300 hover:bg-red-100"
+        >
+          <LogOut size={18} />
+          Logout
+        </button>
       </div>
     </div>
   );

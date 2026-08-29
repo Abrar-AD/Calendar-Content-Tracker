@@ -116,7 +116,7 @@ function Sidebar({ isOpen, onClose }) {
           </ul>
         </nav>
 
-        <div className="shrink-0 border-t border-gray-200 px-4 pb-4 bg-white lg:static sticky bottom-0">
+        <div className="hidden lg:block shrink-0 border-t border-gray-200 px-4 pb-4 bg-white">
           <button
             onClick={handleLogout}
             className="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition-all duration-300 hover:translate-x-1 hover:bg-red-50 hover:text-red-600"
