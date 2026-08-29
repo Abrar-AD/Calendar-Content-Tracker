@@ -17,6 +17,10 @@ const authRoutes = require("./routes/auth");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// ==========================================
+// CORS
+// ==========================================
+
 const allowedOrigins = [
   "http://localhost:5173",
   "http://192.168.0.102:5173",
@@ -27,7 +31,6 @@ app.use(
   cors({
     origin: function (origin, callback) {
       // Allow requests without an Origin header
-      // (Postman, server-to-server, etc.)
       if (!origin) {
         return callback(null, true);
       }
@@ -45,24 +48,69 @@ app.use(
 );
 
 app.options("*", cors());
+
+// ==========================================
+// MIDDLEWARE
+// ==========================================
+
 app.use(express.json({ limit: "50mb" }));
 app.use(cookieParser());
 
+// ==========================================
+// AUTH
+// ==========================================
+
 app.use("/api/auth", authRoutes);
 
-app.use("/api/calendar-years", authenticateToken, calendarYearRoutes);
+// ==========================================
+// PROTECTED ROUTES
+// ==========================================
 
-app.use("/api/topics", authenticateToken, topicRoutes);
+app.use(
+  "/api/calendar-years",
+  authenticateToken,
+  calendarYearRoutes,
+);
 
-app.use("/api/quran-verses", authenticateToken, quranVerseRoutes);
+app.use(
+  "/api/topics",
+  authenticateToken,
+  topicRoutes,
+);
 
-app.use("/api/hadith", authenticateToken, hadithRoutes);
+app.use(
+  "/api/quran-verses",
+  authenticateToken,
+  quranVerseRoutes,
+);
 
-app.use("/api/search", authenticateToken, searchRoutes);
+app.use(
+  "/api/hadith",
+  authenticateToken,
+  hadithRoutes,
+);
 
-app.use("/api/dashboard", authenticateToken, dashboardRoutes);
+app.use(
+  "/api/search",
+  authenticateToken,
+  searchRoutes,
+);
 
-app.use("/api/import-export", authenticateToken, importExportRoutes);
+app.use(
+  "/api/dashboard",
+  authenticateToken,
+  dashboardRoutes,
+);
+
+app.use(
+  "/api/import-export",
+  authenticateToken,
+  importExportRoutes,
+);
+
+// ==========================================
+// ROOT
+// ==========================================
 
 app.get("/", (req, res) => {
   res.json({
@@ -70,7 +118,10 @@ app.get("/", (req, res) => {
   });
 });
 
-// Database test
+// ==========================================
+// DATABASE TEST
+// ==========================================
+
 app.get("/api/test-db", authenticateToken, async (req, res) => {
   try {
     const topics = await prisma.topic.findMany();
@@ -90,6 +141,10 @@ app.get("/api/test-db", authenticateToken, async (req, res) => {
     });
   }
 });
+
+// ==========================================
+// START SERVER
+// ==========================================
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
