@@ -401,7 +401,7 @@ function QuranVerses() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Qur'an Verses</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Qur'an Verses ({verses.length})</h1>
 
           <p className="mt-2 text-gray-500">
             Manage Qur'an verses and track their monthly calendar usage.
@@ -478,130 +478,109 @@ disabled:cursor-not-allowed"
       {!loading && (
         <>
           <div className="md:hidden max-h-[650px] overflow-y-auto space-y-4 pr-1 scroll-area">
-  {filteredVerses.length === 0 ? (
-    <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-      <div>
-        <BookOpen
-          size={40}
-          className="mx-auto text-gray-300"
-        />
+            {filteredVerses.length === 0 ? (
+              <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+                <div>
+                  <BookOpen size={40} className="mx-auto text-gray-300" />
 
-        <h3 className="mt-4 font-semibold text-gray-700">
-          No Qur'an verses found
-        </h3>
+                  <h3 className="mt-4 font-semibold text-gray-700">
+                    No Qur'an verses found
+                  </h3>
 
-        <p className="mt-2 text-sm text-gray-500">
-          Add your first Qur'an verse.
-        </p>
-      </div>
-    </div>
-  ) : (
-    filteredVerses.map((verse) => (
-      <div
-        key={verse.id}
-        className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
-      >
-        {/* Reference */}
-        <div className="border-b border-gray-100 pb-3">
-          <p className="text-xs font-semibold uppercase text-gray-500">
-            Reference
-          </p>
-
-          <div className="mt-2 flex items-center gap-2">
-            <BookOpen size={18} className="text-green-700" />
-
-            <div>
-              <p className="font-semibold">
-                {verse.surahName}
-              </p>
-
-              <p className="text-sm text-gray-500">
-                Surah {verse.surahNumber}, Ayah {verse.ayahNumber}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Arabic */}
-        <div className="border-b border-gray-100 py-3">
-          <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
-            Arabic
-          </p>
-
-          <p
-            dir="rtl"
-            className="text-right text-lg leading-9"
-          >
-            {verse.arabicText}
-          </p>
-        </div>
-
-        {/* Translation */}
-        <div className="border-b border-gray-100 py-3">
-          <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
-            Translation
-          </p>
-
-          <p className="text-sm leading-6">
-            {verse.translation}
-          </p>
-        </div>
-
-        {/* Topic */}
-        <div className="border-b border-gray-100 py-3">
-          <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
-            Topic
-          </p>
-
-          <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
-            {verse.topic?.name || "Uncategorized"}
-          </span>
-        </div>
-
-        {/* Used In */}
-        <div className="border-b border-gray-100 py-3">
-          <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
-            Used In
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            {verse.usages.length > 0 ? (
-              verse.usages.map((usage) => (
-                <span
-                  key={usage.id}
-                  className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
-                >
-                  {usage.calendarMonth
-                    ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
-                    : usage.calendarYear.year}
-                </span>
-              ))
+                  <p className="mt-2 text-sm text-gray-500">
+                    Add your first Qur'an verse.
+                  </p>
+                </div>
+              </div>
             ) : (
-              <StatusBadge show />
+              filteredVerses.map((verse) => (
+                <div
+                  key={verse.id}
+                  className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+                >
+                  {/* Reference */}
+                  <div className="border-b border-gray-100 pb-3">
+                    <p className="text-xs font-semibold uppercase text-gray-500">
+                      Reference
+                    </p>
+
+                    <div className="mt-2 flex items-center gap-2">
+                      <BookOpen size={18} className="text-green-700" />
+
+                      <div>
+                        <p className="font-semibold">{verse.surahName}</p>
+
+                        <p className="text-sm text-gray-500">
+                          Surah {verse.surahNumber}, Ayah {verse.ayahNumber}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Content */}
+                  <div className="border-b border-gray-100 py-3">
+                    <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+                      Content
+                    </p>
+
+                    <p className="text-sm leading-6">{verse.content}</p>
+                  </div>
+
+                  {/* Topic */}
+                  <div className="border-b border-gray-100 py-3">
+                    <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+                      Topic
+                    </p>
+
+                    <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                      {verse.topic?.name || "Uncategorized"}
+                    </span>
+                  </div>
+
+                  {/* Used In */}
+                  <div className="border-b border-gray-100 py-3">
+                    <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+                      Used In
+                    </p>
+
+                    <div className="flex flex-wrap gap-2">
+                      {verse.usages.length > 0 ? (
+                        verse.usages.map((usage) => (
+                          <span
+                            key={usage.id}
+                            className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600"
+                          >
+                            {usage.calendarMonth
+                              ? `${usage.calendarMonth.name} ${usage.calendarYear.year}`
+                              : usage.calendarYear.year}
+                          </span>
+                        ))
+                      ) : (
+                        <StatusBadge show />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex justify-end gap-2 pt-4">
+                    <button
+                      onClick={() => openEditModal(verse)}
+                      className="rounded-lg border border-gray-200 p-2 hover:bg-green-50 hover:text-green-700"
+                    >
+                      <Pencil size={18} />
+                    </button>
+
+                    <button
+                      onClick={() => setDeleteId(verse.id)}
+                      className="rounded-lg border border-gray-200 p-2 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                </div>
+              ))
             )}
           </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex justify-end gap-2 pt-4">
-          <button
-            onClick={() => openEditModal(verse)}
-            className="rounded-lg border border-gray-200 p-2 hover:bg-green-50 hover:text-green-700"
-          >
-            <Pencil size={18} />
-          </button>
-
-          <button
-            onClick={() => setDeleteId(verse.id)}
-            className="rounded-lg border border-gray-200 p-2 hover:bg-red-50 hover:text-red-600"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
-      </div>
-    ))
-  )}
-</div>
 
           {/* Desktop Table */}
           <div className="hidden md:block rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">

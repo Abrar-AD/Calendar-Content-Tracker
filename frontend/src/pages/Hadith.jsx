@@ -398,7 +398,7 @@ function Hadith() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Hadith</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Hadith ({hadiths.length})</h1>
 
           <p className="mt-2 text-gray-500">
             Manage Hadith and track their monthly calendar usage.
